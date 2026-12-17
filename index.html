@@ -199,7 +199,7 @@ const KONFIGY = {
     minHodinova4: 52590,                 // minimálna hodinová mzda 5,259 € (1/10000 €)
     priplatkyPct: { sobota: 50, nedela: 100, noc: 40 },   // % min. hodinovej mzdy (zákonné minimá)
     nadcasPct: 25,                       // zákonné minimum príplatku za nadčas (% z priemerného zárobku)
-    pn: { dniZamestnavatel: 14, pct1az3: 25, pct4plus: 55, voVZ: false },   // NEOVERENÉ
+    pn: { dniZamestnavatel: 14, pct1az3: 25, pct4plus: 55 },   // NEOVERENÉ: sedí na 1 páske (11 dní)
     zdroje: [
       { co: 'Nezdaniteľná časť základu dane 2026', url: 'https://podpora.financnasprava.sk/214187-Nezdaniteľná-časť-základu-dane-na-daňovníka-za-rok-2026' },
       { co: 'Daňový bonus na dieťa 2026', url: 'https://podpora.financnasprava.sk/215354-Daňový-bonus-na-dieťa-v-roku-2026' },
@@ -212,7 +212,7 @@ const KONFIGY = {
       'hranice krátenia nezdaniteľnej časti a daňového bonusu (z vyhľadávania, nie z otvoreného zákona)',
       'podmienky nároku na daňový bonus (minimálny príjem)',
       'presná minimálna hodinová mzda (zaokrúhlená na 5,259 €)',
-      'PN a LV'
+      'PN: sedí zatiaľ len na jednej páske (11 dní náhrady, zaokrúhlenie nahor); LV: bez reálnej pásky'
     ]
   }
 };
@@ -250,6 +250,7 @@ function overOsobne(o) {
   c(o && Array.isArray(o.bonusy) && o.bonusy.every(bonusOk) && new Set(o.bonusy.map(b => b.id)).size === o.bonusy.length, 'bonusy');
   c(o && Array.isArray(o.zrazky) && o.zrazky.every(x => x && typeof x.nazov === 'string' && cislo(x.suma) && x.suma >= 0), 'zrazky');
   c(o && o.pn && cislo(o.pn.dvzDen4) && o.pn.dvzDen4 >= 0, 'pn');
+  c(!o || o.odvodyPromile == null || (typeof o.odvodyPromile === 'object' && Object.keys(o.odvodyPromile).every(k => k in KONFIGY[2026].odvodyPromile && cislo(o.odvodyPromile[k]) && o.odvodyPromile[k] >= 0 && o.odvodyPromile[k] <= 1000)), 'odvodyPromile');
   if (ch.length) throw new Error('Chýbajú alebo sú chybné polia: ' + ch.join(', '));
   return true;
 }
@@ -261,6 +262,7 @@ function konfigPre(ym, osobne) {
   if (!osobne) throw new Error('Chýbajú osobné nastavenia. Prejdi sprievodcu v Nastaveniach.');
   overOsobne(osobne);
   return Object.assign({}, k, {
+    odvodyPromile: Object.assign({}, k.odvodyPromile, osobne.odvodyPromile || {}),
     pn: Object.assign({}, k.pn, { dvzDen4: osobne.pn.dvzDen4 }),
     osobne: osobne
   });
@@ -315,12 +317,15 @@ function pomocka(p, cfg) {
     noc: (+p.nocZ || 0) * cfg.osobne.nocnaZmenaH
   };
 }
-// ORIENTAČNÉ: náhrada príjmu za PN od zamestnávateľa (centy)
+// ORIENTAČNÉ: náhrada príjmu za PN od zamestnávateľa (centy).
+// Dni 1 až 3 po 25 % a ďalšie po 55 % denného vymeriavacieho základu. Súčet za mesiac sa zaokrúhľuje na cent NAHOR
+// (sedí na jednej reálnej páske: 11 dní; viac pások zatiaľ nemáme).
 function pnNahrada(dni, cfg) {
-  const pn = cfg.pn; let s = 0;
+  const pn = cfg.pn;
   const n = Math.min(Math.floor(dni || 0), pn.dniZamestnavatel);
-  for (let i = 1; i <= n; i++) s += roundDiv(pn.dvzDen4 * (i <= 3 ? pn.pct1az3 : pn.pct4plus), 10000);
-  return s;
+  const n1 = Math.min(n, 3), n2 = Math.max(0, n - 3);
+  const nasobok = pn.dvzDen4 * (n1 * pn.pct1az3 + n2 * pn.pct4plus);     // v 1/10000 € × %
+  return Math.ceil(Math.round(nasobok) / 10000);
 }
 
 // Jeden bonus podľa pravidla krátenia. ctx = { P, A, lvDni, pnDni, prepis (centy alebo undefined) }
@@ -365,12 +370,14 @@ function vypocet(inp, osobne) {
     id: b.id, nazov: b.nazov,
     suma: bonusSuma(b, inp.mesiac, { P, A, lvDni, pnDni, prepis: inp.bonusSumy ? inp.bonusSumy[b.id] : undefined })
   }));
-  const hruba = Object.values(r).reduce((a, b) => a + b, 0) + bonusy.reduce((a, b) => a + b.suma, 0);
+  // Hrubá mzda je ako na páske BEZ náhrady za PN. Náhrada nie je v hrubej, v základe odvodov ani dane (potvrdené 1 páskou).
+  const { pn: pnNah, ...bezPn } = r;
+  const hruba = Object.values(bezPn).reduce((a, b) => a + b, 0) + bonusy.reduce((a, b) => a + b.suma, 0);
 
   const str = obdobie(o.stravne, inp.mesiac) || { od: inp.mesiac, prispevok: 0, zdanena: 0, overene: true };
   const zmeny = Math.round(+inp.zmenyStravne || 0);
   const zdanenaStravne = zmeny * str.zdanena;
-  const vz = hruba + zdanenaStravne - (cfg.pn.voVZ ? 0 : r.pn);
+  const vz = hruba + zdanenaStravne;
   if (vz > cfg.odvodyMaxVZ) throw new Error('Vymeriavací základ je nad maximom pre odvody (' + (cfg.odvodyMaxVZ / 100).toFixed(2).replace('.', ',') + ' €). Také mesiace zatiaľ nerátam.');
   const odvody = {};
   let odvodySpolu = 0;
@@ -398,16 +405,17 @@ function vypocet(inp, osobne) {
   const cista = hruba - odvodySpolu - dan + danBonus;
   const zrazky = o.zrazky.map(z => ({ nazov: z.nazov, suma: z.suma }));
   const zrazkySpolu = zrazky.reduce((a, b) => a + b.suma, 0);
-  const naUcet = cista - zrazkySpolu;
+  const naUcet = cista + pnNah - zrazkySpolu;
 
   const neoverene = [];
   if (!str.overene) neoverene.push('stravné pre toto obdobie');
   if (r.lv || lvDni) neoverene.push('LV');
-  if (r.pn || pnDni) neoverene.push('PN');
+  if (pnNah || pnDni) neoverene.push('PN');
+  if (Object.keys(cfg.odvodyPromile).some(k => cfg.odvodyPromile[k] !== KONFIGY[cfg.rok].odvodyPromile[k])) neoverene.push('iné sadzby odvodov než štandardné');
   if (danBonus > 0 && o.danBonus.rezim === 'auto') neoverene.push('podmienky nároku na daňový bonus');
   neoverene.push('hranice sadzieb ' + cfg.rok + ' (viď zdroje)');
   return { riadky: r, bonusy, hruba, vz, zdanenaStravne, zmenyStravne: zmeny, stravneObdobie: str,
-           odvody, odvodySpolu, zakladPred, nezdanitelna, zakladDane, dan, danBonus, cista,
+           odvody, odvodyPromile: cfg.odvodyPromile, odvodySpolu, zakladPred, nezdanitelna, zakladDane, dan, danBonus, cista,
            zrazky, zrazkySpolu, naUcet, neoverene };
 }
 
@@ -544,18 +552,18 @@ function vypis(ym, cfg) {
   for (const b of v.bonusy) h += row(b.nazov, b.suma);
   h += row('Odmeny', R.odmeny);
   if (R.lv) h += row('LV', R.lv, '', ORI);
-  if (R.pn) h += row('PN – náhrada od zamestnávateľa', R.pn, '', ORI);
   h += row('HRUBÁ MZDA', v.hruba, 'big');
   h += row('Zdanená časť stravného (' + v.zmenyStravne + ' × ' + eur(v.stravneObdobie.zdanena) + ')', v.zdanenaStravne, 'sub', v.stravneObdobie.overene ? '' : 'NEOVERENÉ');
   h += row('Vymeriavací základ', v.vz, 'sub');
-  const nm = { zdravotne: 'Zdravotné 5 %', nemocenske: 'Nemocenské 1,4 %', starobne: 'Starobné 4 %', invalidne: 'Invalidné 3 %', nezamestnanost: 'Nezamestnanosť 1 %' };
-  for (const k in v.odvody) h += row('− ' + nm[k], v.odvody[k], 'sub');
+  const nm = { zdravotne: 'Zdravotné', nemocenske: 'Nemocenské', starobne: 'Starobné', invalidne: 'Invalidné', nezamestnanost: 'Nezamestnanosť' };
+  for (const k in v.odvody) h += row('− ' + nm[k] + ' ' + String(v.odvodyPromile[k] / 10).replace('.', ',') + ' %', v.odvody[k], 'sub');
   h += row('Odvody spolu', v.odvodySpolu);
   h += row('Nezdaniteľná časť (' + ({ plna: 'plná', vypnuta: 'neuplatnená', vlastna: 'vlastná suma' })[OSOBNE.nezdanitelna.rezim] + ')', v.nezdanitelna, 'sub');
   h += row('Základ dane (po nezdaniteľnej časti)', v.zakladDane, 'sub');
   h += row('− Daň 19 %', v.dan);
   h += row('+ Daňový bonus', v.danBonus);
   h += row('ČISTÁ MZDA', v.cista, 'big');
+  if (R.pn) h += row('+ PN – náhrada od zamestnávateľa (bez daní a odvodov)', R.pn, '', ORI);
   for (const z of v.zrazky) h += row('− ' + z.nazov, z.suma);
   h += row('NA ÚČET', v.naUcet, 'big');
 
@@ -648,20 +656,21 @@ const PRAVIDLA_POPIS = {
   pomerne_zmeny: 'Suma × (plánované − chýbajúce zmeny) ÷ plánované zmeny. Funguje s Pomôckou (P a neprítomnosti).',
   prahy_lv_pn: 'Percento podľa počtu dní LV: pod prvým prahom 100 %, od prahu 1 percento 1, od prahu 2 percento 2. PN môže bonus vynulovať.'
 };
-const KROKY = ['Mzda a zmeny', 'Príplatky', 'Daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
+const KROKY = ['Mzda a zmeny', 'Príplatky', 'Odvody, daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
 let W = null, wKrok = 0, wMozeZrusit = false;
 
 function wDefault() {
   const k = CORE.KONFIGY[2026], mh = k.minHodinova4 / 10000;
   return { hod: '', zmenaH: '11', nocH: '7',
     sob: txt(mh * k.priplatkyPct.sobota / 100), ned: txt(mh * k.priplatkyPct.nedela / 100), noc: txt(mh * k.priplatkyPct.noc / 100), nadPct: String(k.nadcasPct),
-    nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '',
+    nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '', zdrP: '50', pvn: true,
     stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: [], zrazky: [], pnDvz: '0' };
 }
 function wZProfilu(p) {
   return { hod: txt(p.hodinovaSadzba4 / 10000), zmenaH: txt(p.zmenaH), nocH: txt(p.nocnaZmenaH),
     sob: txt(p.priplatky.sobota4 / 10000), ned: txt(p.priplatky.nedela4 / 10000), noc: txt(p.priplatky.noc4 / 10000), nadPct: txt(p.priplatky.nadcasPct),
     nczd: p.nezdanitelna.rezim, nczdSuma: p.nezdanitelna.suma != null ? txt(p.nezdanitelna.suma / 100) : '',
+    zdrP: String(p.odvodyPromile && p.odvodyPromile.zdravotne != null ? p.odvodyPromile.zdravotne : 50), pvn: !(p.odvodyPromile && p.odvodyPromile.nezamestnanost === 0),
     do15: String(p.deti.do15), od15: String(p.deti.od15), dbRezim: p.danBonus.rezim, dbSuma: p.danBonus.suma != null ? txt(p.danBonus.suma / 100) : '',
     stravne: p.stravne.map(s => ({ od: s.od, prispevok: txt(s.prispevok / 100), zdanena: txt(s.zdanena / 100), overene: s.overene })),
     bonusy: p.bonusy.map(b => {
@@ -678,6 +687,7 @@ function wZostavProfil() {
   return {
     hodinovaSadzba4: S4(n(W.hod)), zmenaH: n(W.zmenaH), nocnaZmenaH: n(W.nocH),
     priplatky: { sobota4: S4(n(W.sob)), nedela4: S4(n(W.ned)), noc4: S4(n(W.noc)), nadcasPct: n(W.nadPct) },
+    odvodyPromile: { zdravotne: Number(W.zdrP), nezamestnanost: W.pvn ? 10 : 0 },
     nezdanitelna: W.nczd === 'vlastna' ? { rezim: 'vlastna', suma: E(n(W.nczdSuma)) } : { rezim: W.nczd },
     deti: { do15: parseInt(W.do15, 10) || 0, od15: parseInt(W.od15, 10) || 0 },
     danBonus: W.dbRezim === 'vlastny' ? { rezim: 'vlastny', suma: E(n(W.dbSuma)) } : { rezim: 'auto' },
@@ -703,7 +713,9 @@ function wKrokHtml() {
     case 0: return wIn('Hodinová mzda (€/h)', 'hod', 'Z pásky, riadok „Zákl. plat“.') + wIn('Hodín v jednej zmene', 'zmenaH', 'Odpracované hodiny jednej zmeny (u nás 11).') + wIn('Nočných hodín v nočnej zmene', 'nocH', 'Koľko hodín z nočnej zmeny sa počíta ako nočná práca (u nás 7).');
     case 1: return '<div class="note">Predvyplnené sú zákonné minimá pre 2026 (sobota 50 %, nedeľa 100 %, noc 40 % z minimálnej hodinovej mzdy 5,259 €; nadčas 25 %). Tvoj zamestnávateľ ich môže mať vyššie a minimálna mzda je tu zaokrúhlená. <b>Prepíš ich podľa pásky:</b> sadzba = suma za riadok ÷ hodiny.<br>Zdroj: ' + zdrojLink(3) + '</div>'
       + wIn('Sobota (€/h)', 'sob') + wIn('Nedeľa (€/h)', 'ned') + wIn('Noc (€/h)', 'noc') + wIn('Príplatok za nadčas (% z priemerného zárobku)', 'nadPct') + '<div class="hint">Sviatok sa počíta z priemerného zárobku.</div>';
-    case 2: return wSel('Nezdaniteľná časť základu dane', 'nczd', { plna: 'Plná suma (497,23 € mesačne)', vypnuta: 'Zamestnávateľ ju neuplatňuje', vlastna: 'Vlastná suma' }, 'Pri vyššom príjme sa kráti, vtedy zvoľ vlastnú sumu z pásky (riadok „Daňov. −“). Zdroj: ' + zdrojLink(0))
+    case 2: return wSel('Zdravotné poistenie zamestnanca (z tvojej mzdy)', 'zdrP', Object.assign({ '50': '5 % (štandardné)', '25': '2,5 % (znížená sadzba)' }, ['50', '25'].includes(W.zdrP) ? {} : { [W.zdrP]: (W.zdrP / 10) + ' % (z nastavení)' }), 'Zistíš z pásky: zdravotné ÷ vymeriavací základ (VZ ZP). Iná sadzba než 5 % je zriedkavá, appka ju označí ako neoverenú.')
+      + wChk('Platím poistenie v nezamestnanosti (1 %)', 'pvn') + '<div class="hint">Na páske je to riadok „PvN-zamestnanec“. Ak chýba a „VZ PvN“ je 0, nezačiarkuj.</div>'
+      + wSel('Nezdaniteľná časť základu dane', 'nczd', { plna: 'Plná suma (497,23 € mesačne)', vypnuta: 'Zamestnávateľ ju neuplatňuje', vlastna: 'Vlastná suma' }, 'Pri vyššom príjme sa kráti, vtedy zvoľ vlastnú sumu z pásky (riadok „Daňov. −“). Zdroj: ' + zdrojLink(0))
       + (W.nczd === 'vlastna' ? wIn('Nezdaniteľná časť (€ mesačne)', 'nczdSuma') : '')
       + wIn('Počet detí do 15 rokov', 'do15', 'Daňový bonus 100 € mesačne na dieťa.', 'numeric') + wIn('Počet detí od 15 do 18 rokov', 'od15', 'Daňový bonus 50 € mesačne na dieťa.', 'numeric')
       + wSel('Daňový bonus', 'dbRezim', { auto: 'Vypočítať z počtu detí', vlastny: 'Vlastná suma' }, 'Podmienky nároku (minimálny príjem) appka nekontroluje. Zdroj: ' + zdrojLink(1))
@@ -731,6 +743,7 @@ function wKrokHtml() {
       return '<div class="row"><span>Hodinová mzda</span><span class="v">' + esc(W.hod) + ' €/h</span></div>'
         + '<div class="row"><span>Príplatky sobota / nedeľa / noc</span><span class="v">' + esc(W.sob) + ' / ' + esc(W.ned) + ' / ' + esc(W.noc) + ' €/h</span></div>'
         + '<div class="row"><span>Nezdaniteľná časť</span><span class="v">' + ({ plna: 'plná', vypnuta: 'neuplatnená', vlastna: esc(W.nczdSuma) + ' €' })[W.nczd] + '</span></div>'
+        + '<div class="row"><span>Zdravotné / nezamestnanosť</span><span class="v">' + (Number(W.zdrP) / 10) + ' % / ' + (W.pvn ? '1 %' : 'neplatím') + '</span></div>'
         + '<div class="row"><span>Deti do 15 / 15–18</span><span class="v">' + p.deti.do15 + ' / ' + p.deti.od15 + '</span></div>'
         + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
         + '<div class="row"><span>Zrážky</span><span class="v">' + (p.zrazky.map(z => esc(z.nazov)).join(', ') || 'žiadne') + '</span></div>'

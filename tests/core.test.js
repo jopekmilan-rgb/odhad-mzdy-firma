@@ -118,3 +118,30 @@ test('porovnanie po riadkoch', () => {
   const r = CORE.porovnajRiadky(v, { hruba: '710,00', dan: '21,01', cista: '' });
   assert.deepEqual(r.map(x => [x.kluc, x.rozdiel]), [['hruba', 0], ['dan', 1]]);
 });
+
+test('PN: náhrada nie je v hrubej, v základe odvodov ani dane; ide až do sumy na účet', () => {
+  // DVZ 41,1111 €; 11 dní = 3 × 25 % + 8 × 55 % = 515 % → 41,1111 × 5,15 = 211,7222 € → nahor 211,73 €
+  const p = profil({ pn: { dvzDen4: 411111 } });
+  const v = CORE.vypocet(vstup({ pnDni: 11 }), p);
+  assert.equal(v.riadky.pn, 21173);
+  assert.equal(v.hruba, 71000); assert.equal(v.vz, 71000); assert.equal(v.cista, 58676);   // rovnako ako bez PN
+  assert.equal(v.naUcet, 58676 + 21173);
+});
+test('PN: nad limit dní náhrada nerastie; bez PN je nula', () => {
+  const p = profil({ pn: { dvzDen4: 411111 } });
+  // 14 dní = 3 × 25 % + 11 × 55 % = 680 % → 41,1111 × 6,80 = 279,55548 € → 279,56 €
+  assert.equal(CORE.vypocet(vstup({ pnDni: 14 }), p).riadky.pn, 27956);
+  assert.equal(CORE.vypocet(vstup({ pnDni: 20 }), p).riadky.pn, 27956);
+  assert.equal(CORE.vypocet(vstup({ pnDni: 0 }), p).riadky.pn, 0);
+});
+test('odvody: iná sadzba zdravotného a bez poistenia v nezamestnanosti', () => {
+  // VZ 710,00: zdravotné 2,5 % = 17,75; nemocenské 9,94; starobné 28,40; invalidné 21,30; nezamestnanosť 0 → 77,39
+  const v = CORE.vypocet(vstup(), profil({ odvodyPromile: { zdravotne: 25, nezamestnanost: 0 } }));
+  assert.equal(v.odvodySpolu, 7739);
+  assert.ok(v.neoverene.some(x => /sadzby odvodov/.test(x)));
+  assert.ok(!CORE.vypocet(vstup(), profil()).neoverene.some(x => /sadzby odvodov/.test(x)));
+});
+test('odvody: neznáma alebo nezmyselná sadzba sa odmietne', () => {
+  assert.throws(() => CORE.vypocet(vstup(), profil({ odvodyPromile: { hocico: 5 } })), /odvodyPromile/);
+  assert.throws(() => CORE.vypocet(vstup(), profil({ odvodyPromile: { zdravotne: 5000 } })), /odvodyPromile/);
+});
