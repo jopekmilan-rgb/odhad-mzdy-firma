@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Odhad mzdy firma">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111827">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<title>Odhad mzdy – firma</title>
+<meta name="claude:search" content="Mobilná kalkulačka odhadu mzdy pre viac kolegov z jednej firmy: každý si v sprievodcovi nastaví svoje údaje (hodinová mzda, deti, bonusy) a každý mesiac zadá údaje z práce. Dáta ostávajú len v telefóne.">
+<style>
+:root{--h:215;--sat:1;--bg0:hsl(var(--h) calc(25% * var(--sat)) 95%);--bg1:hsl(var(--h) calc(40% * var(--sat)) 87%);--card:#fff;--tx:#1b1d21;--mut:#6b7280;--acc:hsl(var(--h) calc(80% * var(--sat) + 5%) 48%);--warn:#b45309;--warnbg:#fff4e0;--ok:#157f3b;--bad:#b42318;--line:#e3e5e8;--inp:#fff;--inpb:#cfd3d8;--sec:#e5e7eb;--manbg:#eef5ff;--errbg:#fde8e8;color-scheme:light}
+@media (prefers-color-scheme:dark){html:not([data-tema="svetly"]){--bg0:hsl(var(--h) calc(20% * var(--sat)) 8%);--bg1:hsl(var(--h) calc(35% * var(--sat)) 15%);--card:#1a1d23;--tx:#e8eaed;--mut:#9aa0a6;--warn:#fbbf24;--warnbg:#3a2a0c;--ok:#4ade80;--bad:#f87171;--line:#2a2e35;--inp:#12151a;--inpb:#3a3f47;--sec:#2f343c;--manbg:#14233d;--errbg:#3b1618;color-scheme:dark}}
+html[data-tema="tmavy"]{--bg0:hsl(var(--h) calc(20% * var(--sat)) 8%);--bg1:hsl(var(--h) calc(35% * var(--sat)) 15%);--card:#1a1d23;--tx:#e8eaed;--mut:#9aa0a6;--warn:#fbbf24;--warnbg:#3a2a0c;--ok:#4ade80;--bad:#f87171;--line:#2a2e35;--inp:#12151a;--inpb:#3a3f47;--sec:#2f343c;--manbg:#14233d;--errbg:#3b1618;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding-bottom:env(safe-area-inset-bottom);background:var(--bg0) linear-gradient(160deg,var(--bg1),var(--bg0)) no-repeat;color:var(--tx);font:17px/1.35 -apple-system,system-ui,sans-serif;padding:0 0 60px}
+header{background:#111827;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:5}
+header .d{font-size:12px;font-weight:700;letter-spacing:.04em;color:#fbbf24}
+header .t{font-size:20px;font-weight:700}
+#panel{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #374151;font-size:14px;color:#d1d5db}
+#panel .s{font-size:20px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+#panel .r{font-size:13px;color:#fbbf24}
+main{max-width:640px;margin:0 auto;padding:12px}
+section{background:var(--card);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 1px 2px #0001}
+h2{font-size:16px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input[type=text],input[type=month]{width:100%;max-width:100%;min-width:0;display:block;-webkit-appearance:none;appearance:none;height:50px;font-size:18px;padding:0 12px;border:1px solid var(--inpb);border-radius:10px;background:var(--inp);color:var(--tx)}
+#mesiac{display:flex;align-items:center;justify-content:center;text-align:center;padding-top:0;padding-bottom:0}
+#mesiac::-webkit-date-and-time-value{text-align:center;margin:0;line-height:1.2;height:auto;min-height:1.2em}
+input.manual{border-color:var(--acc);background:var(--manbg)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.hint{font-size:12px;color:var(--mut);margin-top:3px}
+select{width:100%;height:50px;font-size:18px;padding:0 10px;border:1px solid var(--inpb);border-radius:10px;background:var(--inp);color:var(--tx)}
+button{font:inherit;height:48px;border-radius:10px;border:0;background:var(--acc);color:#fff;padding:0 14px;font-weight:600}
+button.sec{background:var(--sec);color:var(--tx)}
+button.mini{height:26px;font-size:12px;padding:0 8px;margin-left:6px;background:var(--sec);color:var(--tx);font-weight:500}
+button.del{background:none;color:var(--bad);height:32px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row.big{font-weight:700;font-size:19px}
+.row.sub{padding-left:14px;color:var(--mut);font-size:15px}
+.row .v{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;background:var(--warnbg);color:var(--warn);border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:600;vertical-align:middle}
+.disc{background:#111827;color:#fbbf24;border-radius:10px;padding:10px;font-weight:700;text-align:center;font-size:14px;margin-bottom:10px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px;font-size:14px;margin:8px 0}
+.err{background:var(--errbg);color:var(--bad);border-radius:10px;padding:10px;font-size:14px;margin:8px 0}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.hist{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist div:first-child{flex:1}
+.chk{display:flex;align-items:center;gap:10px;margin:8px 0}.chk input{width:24px;height:24px}
+details summary{font-weight:600;padding:6px 0}
+#modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:20;padding:20px}#modal[hidden]{display:none}.mbox{background:var(--card);border-radius:14px;padding:18px;max-width:420px;width:100%}
+textarea{width:100%;font:13px/1.3 ui-monospace,monospace;padding:8px;border:1px solid var(--inpb);border-radius:10px;background:var(--inp);color:var(--tx);margin-top:8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bonusbox{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+.bonusbox .grid{margin-top:4px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header><div class="d">ODHAD MZDY, nie je výplatná páska ani doklad o príjme</div><span class="t">Odhad mzdy</span>
+<div id="panel"><span>NA ÚČET <span class="s" id="panelSuma">—</span></span><span class="r" id="panelRozdiel"></span></div></header>
+<div id="modal" hidden><div class="mbox"><div id="mtxt" style="margin-bottom:12px"></div><div class="btns"><button id="mAno">Áno</button><button class="sec" id="mNie">Zrušiť</button></div></div></div>
+<main>
+<section id="secWiz" hidden>
+  <h2>Nastavenie profilu</h2>
+  <div class="hint" id="wizKrok"></div>
+  <div id="wizChyba"></div>
+  <div id="wizBody"></div>
+  <div class="btns"><button class="sec" id="wizSpat">Späť</button><button id="wizDalej">Ďalej</button><button class="sec" id="wizZrus" hidden>Zrušiť</button></div>
+</section>
+
+<section id="secVstupy">
+  <h2>Mesiac a vstupy</h2>
+  <label for="mesiac">Mesiac</label>
+  <input type="month" id="mesiac">
+  <div id="chyba"></div>
+
+  <div id="pomWrap">
+    <details open id="pomDet">
+      <summary>Pomôcka (šichtovnica)</summary>
+      <div class="grid">
+        <div><label>P – plánované zmeny</label><input type="text" inputmode="decimal" id="P"></div>
+        <div><label>V – preplatená dovolenka (dni)</label><input type="text" inputmode="decimal" id="V"></div>
+        <div><label>E – extra nadčasové zmeny</label><input type="text" inputmode="decimal" id="E"></div>
+        <div><label>Nočné zmeny (počet)</label><input type="text" inputmode="decimal" id="nocZ"></div>
+        <div><label>Skutočná dovolenka (zmeny)</label><input type="text" inputmode="decimal" id="aDov"></div>
+        <div><label>LV (zmeny/dni)</label><input type="text" inputmode="decimal" id="aLv"></div>
+        <div><label>PN (zmeny/dni)</label><input type="text" inputmode="decimal" id="aPn"></div>
+      </div>
+      <div class="hint">Predvyplní polia nižšie. Políčko, ktoré prepíšeš ručne, sa zmodrie a pomôcka ho už neprepíše (↺ vráti automatiku).</div>
+    </details>
+  </div>
+
+  <h2 style="margin-top:16px">Základné údaje</h2>
+  <div class="grid">
+    <div><label>Odpracované h (s nadčasom)</label><input type="text" inputmode="decimal" id="hodiny" data-auto></div>
+    <div><label>z toho nadčas (h)</label><input type="text" inputmode="decimal" id="nadcas" data-auto></div>
+    <div><label>Sobota (h)</label><input type="text" inputmode="decimal" id="sobota"></div>
+    <div><label>Nedeľa (h)</label><input type="text" inputmode="decimal" id="nedela"></div>
+    <div><label>Sviatok (h)</label><input type="text" inputmode="decimal" id="sviatok"></div>
+    <div><label>Noc (h)</label><input type="text" inputmode="decimal" id="noc" data-auto></div>
+    <div><label>Dovolenka (h)</label><input type="text" inputmode="decimal" id="dovolenkaH" data-auto></div>
+    <div><label>Odmeny, jednorazové (€)</label><input type="text" inputmode="decimal" id="odmeny"></div>
+  </div>
+  <div class="grid">
+    <div><label>Priemerný zárobok (€/h) <button class="mini" data-reset="avg">↺</button></label><input type="text" inputmode="decimal" id="avg" data-auto><div class="hint" id="hAvg"></div></div>
+    <div><label>Zmeny na stravné <button class="mini" data-reset="zmeny">↺</button></label><input type="text" inputmode="decimal" id="zmeny" data-auto><div class="hint" id="hZmeny"></div></div>
+  </div>
+
+  <div id="bonusWrap" hidden>
+    <h2 style="margin-top:16px">Bonusy tento mesiac</h2>
+    <div class="hint">Nechaj prázdne, appka vezme sumu z nastavení a použije pravidlo krátenia. Ak ti páska ukazuje inú základnú sumu, prepíš ju tu.</div>
+    <div id="bonusVstupy"></div>
+  </div>
+
+  <h2 style="margin-top:16px">LV a PN <span class="tag">ORIENTAČNÉ, neoverené na reálnej páske</span></h2>
+  <div class="grid">
+    <div><label>LV (h)</label><input type="text" inputmode="decimal" id="lvH" data-auto></div>
+    <div><label>LV (počet dní)</label><input type="text" inputmode="decimal" id="lvDni" data-auto></div>
+    <div><label>PN (dni)</label><input type="text" inputmode="decimal" id="pnDni" data-auto></div>
+  </div>
+  <div class="hint">LV: hodiny × priemerný zárobok (predpoklad). Ročný nárok na LV je 7 dní.</div>
+</section>
+
+<section id="secVysl">
+  <div class="disc">ODHAD MZDY, nie je výplatná páska ani doklad o príjme</div>
+  <div id="overBanner"></div>
+  <div id="vysl"></div>
+  <label for="skut">Skutočná čistá mzda z pásky (€)</label>
+  <input type="text" inputmode="decimal" id="skut">
+  <div id="rozdiel" style="margin-top:6px"></div>
+  <details style="margin-top:8px"><summary>Porovnať po riadkoch s páskou</summary>
+    <div class="grid">
+      <div><label>Hrubá mzda (€)</label><input type="text" inputmode="decimal" id="pHruba"></div>
+      <div><label>Odvody spolu (€)</label><input type="text" inputmode="decimal" id="pOdvody"></div>
+      <div><label>Daň (€)</label><input type="text" inputmode="decimal" id="pDan"></div>
+      <div><label>Na účet (€)</label><input type="text" inputmode="decimal" id="pNaUcet"></div>
+    </div>
+    <div id="porovnanie"></div>
+  </details>
+  <div class="btns"><button id="btnUloz">Uložiť mesiac do histórie</button></div>
+</section>
+
+<section>
+  <h2>História</h2>
+  <div id="hist"></div>
+</section>
+
+<section>
+  <h2>Nastavenia a záloha</h2>
+  <div class="btns"><button class="sec" id="btnWiz">Upraviť osobné nastavenia (sprievodca)</button></div>
+  <div class="hint" id="osobStav"></div>
+  <div class="chk"><input type="checkbox" id="setPom"><label style="margin:0;color:var(--tx)" for="setPom">Zapnúť pomôcku (šichtovnicu)</label></div>
+  <label for="setTema">Vzhľad</label>
+  <select id="setTema"><option value="auto">Podľa iPhonu</option><option value="svetly">Svetlý</option><option value="tmavy">Tmavý</option></select>
+  <label for="setFarba">Farba pozadia</label>
+  <select id="setFarba"><option value="modra">Modrá</option><option value="zelena">Zelená</option><option value="fialova">Fialová</option><option value="siva">Sivá</option></select>
+  <div class="chk"><input type="checkbox" id="setPanel"><label style="margin:0;color:var(--tx)" for="setPanel">Plávajúci panel „NA ÚČET“ hore</label></div>
+  <div class="btns">
+    <button class="sec" id="btnExp">Export do JSON</button>
+    <button class="sec" id="btnImp">Import z JSON</button>
+    <input type="file" id="fileImp" accept="application/json,.json" hidden>
+  </div>
+  <div id="expPanel" hidden><textarea id="expTxt" readonly rows="5"></textarea><div class="btns"><button class="sec" id="btnKop">Kopírovať</button><button class="sec" id="btnStiahni">Stiahnuť súbor</button></div><div class="hint">Ulož si text niekam do bezpečia (napr. Poznámky). V zálohe sú aj tvoje osobné nastavenia a mesiace. Stiahnutie súboru nemusí v každom prostredí fungovať, kopírovanie áno.</div></div>
+  <label for="impTxt">Import z textu (vlož zálohu)</label>
+  <textarea id="impTxt" rows="3" placeholder="Sem vlož JSON zálohu"></textarea>
+  <div class="btns"><button class="sec" id="btnImpTxt">Importovať z textu</button><button class="sec" id="btnVrat" hidden>Vrátiť stav pred importom</button></div>
+  <div id="chybaImp"></div>
+  <div class="hint" id="hExport" style="margin-top:10px"></div>
+  <div class="hint" style="margin-top:10px">Dáta sú len v tomto zariadení (localStorage). Nič sa nikam neposiela. Ak vymažeš dáta Safari, zmiznú. Rob si exporty.</div>
+  <div class="note">Sadzby v appke platia pre rok 2026. Iný rok appka odmietne počítať, kým sa neoverí z oficiálnych zdrojov.</div>
+  <details><summary>Zdroje a čo nie je overené</summary><div id="zdroje"></div></details>
+</section>
+</main>
+
+<script>
+/*CORE-START*/
+// ====== VEREJNÝ KONFIG (zákonné sadzby; sumy v centoch, hodinové sadzby v 1/10000 €) ======
+// Osobné čísla tu NIE SÚ. Každý ich zadáva vo svojom zariadení (localStorage), viď overOsobne.
+// Sadzby pre iný rok nikdy nehádame: konfigPre() odmietne rok, ktorý tu nie je.
+const KONFIGY = {
+  2026: {
+    rok: 2026,
+    odvodyPromile: { zdravotne: 50, nemocenske: 14, starobne: 40, invalidne: 30, nezamestnanost: 10 },
+    odvodyMaxVZ: 1676400,                // 16 764,00 € mesačne; nad tým appka odmietne počítať
+    nezdanitelnaMes: 49723,              // 497,23 € mesačne (5 966,73 € ročne)
+    nezdanitelnaMaxZakladRok: 2608313,   // plná suma len do ročného základu 26 083,13 €
+    danPct: 19,
+    danPasmoRok: 4398332,                // 19 % len do 43 983,32 € ročne; nad tým appka odmietne počítať
+    danBonusDo15: 10000,                 // 100,00 € mesačne, dieťa do 15 rokov
+    danBonus15az18: 5000,                // 50,00 € mesačne, dieťa 15 až do 18 rokov
+    danBonusMaxZakladMes: 228600,        // nad základom 2 286 € mesačne sa bonus kráti; appka odmietne počítať
+    minHodinova4: 52590,                 // minimálna hodinová mzda 5,259 € (1/10000 €)
+    priplatkyPct: { sobota: 50, nedela: 100, noc: 40 },   // % min. hodinovej mzdy (zákonné minimá)
+    nadcasPct: 25,                       // zákonné minimum príplatku za nadčas (% z priemerného zárobku)
+    pn: { dniZamestnavatel: 14, pct1az3: 25, pct4plus: 55, voVZ: false },   // NEOVERENÉ
+    zdroje: [
+      { co: 'Nezdaniteľná časť základu dane 2026', url: 'https://podpora.financnasprava.sk/214187-Nezdaniteľná-časť-základu-dane-na-daňovníka-za-rok-2026' },
+      { co: 'Daňový bonus na dieťa 2026', url: 'https://podpora.financnasprava.sk/215354-Daňový-bonus-na-dieťa-v-roku-2026' },
+      { co: 'Sadzba dane 2026', url: 'https://podpora.financnasprava.sk/939516-Sadzba-dane-pre-závislú-činnosť' },
+      { co: 'Minimálna mzda a hodinová mzda 2026', url: 'https://www.podnikajte.sk/pracovne-pravo-bozp/priplatky-za-pracu-cez-vikend-vo-sviatok-nocnu-pracu-2026' },
+      { co: 'Maximálny vymeriavací základ 2026', url: 'https://www.podnikajte.sk/socialne-a-zdravotne-odvody/odvody-zamestnanca-zamestnavatela-od-2026' }
+    ],
+    // Čo zatiaľ NIE JE potvrdené na primárnom (oficiálnom) zdroji. Zobrazuje sa používateľovi.
+    neoverene: [
+      'hranice krátenia nezdaniteľnej časti a daňového bonusu (z vyhľadávania, nie z otvoreného zákona)',
+      'podmienky nároku na daňový bonus (minimálny príjem)',
+      'presná minimálna hodinová mzda (zaokrúhlená na 5,259 €)',
+      'PN a LV'
+    ]
+  }
+};
+
+const PRAVIDLA = ['plny', 'plny_nula_pn', 'pomerne_zmeny', 'prahy_lv_pn'];
+const cislo = x => typeof x === 'number' && isFinite(x);
+const jeMesiac = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+
+function bonusOk(b) {
+  if (!(b && typeof b.id === 'string' && b.id && typeof b.nazov === 'string' && typeof b.zapnuty === 'boolean')) return false;
+  if (!PRAVIDLA.includes(b.pravidlo)) return false;
+  if (!(Array.isArray(b.sumy) && b.sumy.length && b.sumy.every(x => x && jeMesiac(x.od) && cislo(x.suma) && x.suma >= 0))) return false;
+  if (b.pravidlo === 'prahy_lv_pn') {
+    if (!(Array.isArray(b.prahy) && b.prahy.every(x => x && cislo(x.odDni) && x.odDni > 0 && cislo(x.pct) && x.pct >= 0 && x.pct <= 100))) return false;
+    if (b.pnNula != null && typeof b.pnNula !== 'boolean') return false;
+  }
+  return true;
+}
+
+// Očakávaný tvar osobných nastavení (ukladá sa len v zariadení)
+function overOsobne(o) {
+  const ch = [], c = (podm, nazov) => { if (!podm) ch.push(nazov); };
+  c(o && cislo(o.hodinovaSadzba4) && o.hodinovaSadzba4 > 0, 'hodinovaSadzba4');
+  c(o && cislo(o.zmenaH) && o.zmenaH > 0, 'zmenaH');
+  c(o && cislo(o.nocnaZmenaH) && o.nocnaZmenaH >= 0, 'nocnaZmenaH');
+  const p = o && o.priplatky;
+  c(p && ['sobota4', 'nedela4', 'noc4', 'nadcasPct'].every(k => cislo(p[k]) && p[k] >= 0), 'priplatky');
+  const n = o && o.nezdanitelna;
+  c(n && ['plna', 'vypnuta', 'vlastna'].includes(n.rezim) && (n.rezim !== 'vlastna' || (cislo(n.suma) && n.suma >= 0)), 'nezdanitelna');
+  const d = o && o.deti;
+  c(d && Number.isInteger(d.do15) && d.do15 >= 0 && Number.isInteger(d.od15) && d.od15 >= 0, 'deti');
+  const db = o && o.danBonus;
+  c(db && ['auto', 'vlastny'].includes(db.rezim) && (db.rezim !== 'vlastny' || (cislo(db.suma) && db.suma >= 0)), 'danBonus');
+  c(o && Array.isArray(o.stravne) && o.stravne.every(x => x && jeMesiac(x.od) && cislo(x.prispevok) && cislo(x.zdanena) && typeof x.overene === 'boolean'), 'stravne');
+  c(o && Array.isArray(o.bonusy) && o.bonusy.every(bonusOk) && new Set(o.bonusy.map(b => b.id)).size === o.bonusy.length, 'bonusy');
+  c(o && Array.isArray(o.zrazky) && o.zrazky.every(x => x && typeof x.nazov === 'string' && cislo(x.suma) && x.suma >= 0), 'zrazky');
+  c(o && o.pn && cislo(o.pn.dvzDen4) && o.pn.dvzDen4 >= 0, 'pn');
+  if (ch.length) throw new Error('Chýbajú alebo sú chybné polia: ' + ch.join(', '));
+  return true;
+}
+
+function konfigPre(ym, osobne) {
+  const r = parseInt(String(ym).slice(0, 4), 10);
+  const k = KONFIGY[r];
+  if (!k) throw new Error('Sadzby pre rok ' + r + ' nemám v KONFIG. Nehádam ich, treba ich overiť z oficiálnych zdrojov.');
+  if (!osobne) throw new Error('Chýbajú osobné nastavenia. Prejdi sprievodcu v Nastaveniach.');
+  overOsobne(osobne);
+  return Object.assign({}, k, {
+    pn: Object.assign({}, k.pn, { dvzDen4: osobne.pn.dvzDen4 }),
+    osobne: osobne
+  });
+}
+// záznam platný pre mesiac ym: posledná položka s od <= ym; pred prvou platnosťou null
+function obdobie(zoznam, ym) {
+  let v = null;
+  for (const z of [...zoznam].sort((a, b) => a.od < b.od ? -1 : a.od > b.od ? 1 : 0)) if (z.od <= ym) v = z;
+  return v;
+}
+const roundDiv = (n, d) => Math.floor((2 * n + d) / (2 * d));     // half-up pre n >= 0
+const eurNaCenty = x => Math.round(Number(((+x || 0) * 100).toFixed(4)));
+const eurNaSadzbu4 = x => Math.round(Number(((+x || 0) * 10000).toFixed(4)));
+const h100 = x => Math.round((+x || 0) * 100);
+
+function mesiacPosun(ym, k) {
+  const y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + k;
+  const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
+  return yy + '-' + String(mm + 1).padStart(2, '0');
+}
+function predoslyKvartal(ym) {            // 3 mesiace predchádzajúceho štvrťroka
+  const m = parseInt(ym.slice(5, 7), 10), qStart = Math.floor((m - 1) / 3) * 3 + 1;
+  const prvy = ym.slice(0, 4) + '-' + String(qStart).padStart(2, '0');
+  return [mesiacPosun(prvy, -3), mesiacPosun(prvy, -2), mesiacPosun(prvy, -1)];
+}
+// priemerný zárobok: mesiace = [{hruba(centy), dovolenka(centy), hodiny}] -> €/h (4 desatinné)
+function priemer(mesiace) {
+  let c = 0, h = 0;
+  for (const m of mesiace) { c += m.hruba - m.dovolenka; h += h100(m.hodiny); }
+  if (h <= 0) return null;
+  return roundDiv(c * 10000, h) / 10000;
+}
+// zmeny na stravné pre mesiac = hodiny z M-2 / 11 (zaokrúhlené na celé)
+function zmenyStravne(hodinyM2, cfg) { return Math.round(hodinyM2 / cfg.osobne.zmenaH); }
+
+// pomôcka: P,V,E + neprítomnosti (A, alebo aDov+aLv+aPn) + nočné zmeny
+function pomocka(p, cfg) {
+  if (!cfg) throw new Error('pomocka potrebuje konfig');
+  const P = +p.P || 0, V = +p.V || 0, E = +p.E || 0;
+  const aDov = +p.aDov || 0, aLv = +p.aLv || 0, aPn = +p.aPn || 0;
+  const A = p.A != null ? +p.A : aDov + aLv + aPn;
+  const z = cfg.osobne.zmenaH;
+  return {
+    A,
+    dniNaPaske: P - V - A,
+    hodiny: z * (P - A + E),
+    nadcas: z * (V + E),
+    dovolenkaH: z * (V + aDov),
+    lvH: z * aLv,
+    lvDni: aLv,
+    pnDni: aPn,
+    noc: (+p.nocZ || 0) * cfg.osobne.nocnaZmenaH
+  };
+}
+// ORIENTAČNÉ: náhrada príjmu za PN od zamestnávateľa (centy)
+function pnNahrada(dni, cfg) {
+  const pn = cfg.pn; let s = 0;
+  const n = Math.min(Math.floor(dni || 0), pn.dniZamestnavatel);
+  for (let i = 1; i <= n; i++) s += roundDiv(pn.dvzDen4 * (i <= 3 ? pn.pct1az3 : pn.pct4plus), 10000);
+  return s;
+}
+
+// Jeden bonus podľa pravidla krátenia. ctx = { P, A, lvDni, pnDni, prepis (centy alebo undefined) }
+function bonusSuma(b, ym, ctx) {
+  if (!b.zapnuty) return 0;
+  const ob = obdobie(b.sumy, ym);
+  const suma = ctx.prepis != null ? ctx.prepis : (ob ? ob.suma : 0);
+  switch (b.pravidlo) {
+    case 'plny': return suma;
+    case 'plny_nula_pn': return ctx.pnDni > 0 ? 0 : suma;
+    case 'pomerne_zmeny': return ctx.P > 0 ? roundDiv(suma * Math.max(0, ctx.P - ctx.A), ctx.P) : suma;
+    case 'prahy_lv_pn': {
+      if (b.pnNula && ctx.pnDni > 0) return 0;
+      let pct = 100;
+      for (const x of [...b.prahy].sort((a, c) => a.odDni - c.odDni)) if (ctx.lvDni >= x.odDni) pct = x.pct;
+      return roundDiv(suma * pct, 100);
+    }
+  }
+  throw new Error('Neznáme pravidlo bonusu: ' + b.pravidlo);
+}
+
+// hlavný výpočet; všetky výstupy v centoch. Mimo overeného rozsahu vyhodí chybu (nehádame).
+function vypocet(inp, osobne) {
+  const cfg = konfigPre(inp.mesiac, osobne || inp.osobne), o = cfg.osobne;
+  const avg4 = Math.round((+inp.avg || 0) * 10000);
+  const hod = h100(inp.hodiny), nad = h100(inp.nadcas);
+  const lvDni = +inp.lvDni || 0, pnDni = +inp.pnDni || 0;
+  const P = +inp.P || 0, A = +inp.A || 0;
+  const r = {};
+  r.zaklad = roundDiv((hod - nad) * o.hodinovaSadzba4, 10000);
+  r.nadcasZaklad = roundDiv(nad * o.hodinovaSadzba4, 10000);
+  r.nadcasPriplatok = roundDiv(nad * avg4 * o.priplatky.nadcasPct, 1000000);
+  r.sobota = roundDiv(h100(inp.sobota) * o.priplatky.sobota4, 10000);
+  r.nedela = roundDiv(h100(inp.nedela) * o.priplatky.nedela4, 10000);
+  r.noc = roundDiv(h100(inp.noc) * o.priplatky.noc4, 10000);
+  r.sviatok = roundDiv(h100(inp.sviatok) * avg4, 10000);
+  r.dovolenka = roundDiv(h100(inp.dovolenkaH) * avg4, 10000);
+  r.odmeny = eurNaCenty(inp.odmeny);
+  r.lv = roundDiv(h100(inp.lvH) * avg4, 10000);          // ORIENTAČNÉ
+  r.pn = pnNahrada(pnDni, cfg);                          // ORIENTAČNÉ
+  const bonusy = o.bonusy.map(b => ({
+    id: b.id, nazov: b.nazov,
+    suma: bonusSuma(b, inp.mesiac, { P, A, lvDni, pnDni, prepis: inp.bonusSumy ? inp.bonusSumy[b.id] : undefined })
+  }));
+  const hruba = Object.values(r).reduce((a, b) => a + b, 0) + bonusy.reduce((a, b) => a + b.suma, 0);
+
+  const str = obdobie(o.stravne, inp.mesiac) || { od: inp.mesiac, prispevok: 0, zdanena: 0, overene: true };
+  const zmeny = Math.round(+inp.zmenyStravne || 0);
+  const zdanenaStravne = zmeny * str.zdanena;
+  const vz = hruba + zdanenaStravne - (cfg.pn.voVZ ? 0 : r.pn);
+  if (vz > cfg.odvodyMaxVZ) throw new Error('Vymeriavací základ je nad maximom pre odvody (' + (cfg.odvodyMaxVZ / 100).toFixed(2).replace('.', ',') + ' €). Také mesiace zatiaľ nerátam.');
+  const odvody = {};
+  let odvodySpolu = 0;
+  for (const k in cfg.odvodyPromile) {
+    odvody[k] = Math.floor(vz * cfg.odvodyPromile[k] / 1000);
+    odvodySpolu += odvody[k];
+  }
+  const zakladPred = vz - odvodySpolu;                   // základ dane pred nezdaniteľnou časťou
+  let nezdanitelna;
+  if (o.nezdanitelna.rezim === 'vypnuta') nezdanitelna = 0;
+  else if (o.nezdanitelna.rezim === 'vlastna') nezdanitelna = o.nezdanitelna.suma;
+  else {
+    if (zakladPred * 12 > cfg.nezdanitelnaMaxZakladRok) throw new Error('Základ dane je nad hranicou, kde platí plná nezdaniteľná časť. Krátenie nerátam. V nastaveniach prepni nezdaniteľnú časť na „vlastná suma“ a zadaj sumu podľa pásky.');
+    nezdanitelna = cfg.nezdanitelnaMes;
+  }
+  const zakladDane = Math.max(0, zakladPred - nezdanitelna);
+  if (zakladDane * 12 > cfg.danPasmoRok) throw new Error('Základ dane je nad pásmom 19 %. Vyššie pásma nerátam.');
+  const dan = roundDiv(zakladDane * cfg.danPct, 100);
+  let danBonus;
+  if (o.danBonus.rezim === 'vlastny') danBonus = o.danBonus.suma;
+  else {
+    danBonus = o.deti.do15 * cfg.danBonusDo15 + o.deti.od15 * cfg.danBonus15az18;
+    if (danBonus > 0 && zakladPred > cfg.danBonusMaxZakladMes) throw new Error('Základ dane je nad hranicou, kde sa daňový bonus kráti. Krátenie nerátam. V nastaveniach zadaj daňový bonus „vlastnou sumou“ podľa pásky.');
+  }
+  const cista = hruba - odvodySpolu - dan + danBonus;
+  const zrazky = o.zrazky.map(z => ({ nazov: z.nazov, suma: z.suma }));
+  const zrazkySpolu = zrazky.reduce((a, b) => a + b.suma, 0);
+  const naUcet = cista - zrazkySpolu;
+
+  const neoverene = [];
+  if (!str.overene) neoverene.push('stravné pre toto obdobie');
+  if (r.lv || lvDni) neoverene.push('LV');
+  if (r.pn || pnDni) neoverene.push('PN');
+  if (danBonus > 0 && o.danBonus.rezim === 'auto') neoverene.push('podmienky nároku na daňový bonus');
+  neoverene.push('hranice sadzieb ' + cfg.rok + ' (viď zdroje)');
+  return { riadky: r, bonusy, hruba, vz, zdanenaStravne, zmenyStravne: zmeny, stravneObdobie: str,
+           odvody, odvodySpolu, zakladPred, nezdanitelna, zakladDane, dan, danBonus, cista,
+           zrazky, zrazkySpolu, naUcet, neoverene };
+}
+
+// ---- overenie pre firmu ----
+function jeZhoda(cistaCenty, skutocnaTxt) {
+  if (skutocnaTxt == null || String(skutocnaTxt).trim() === '') return false;
+  const x = parseFloat(String(skutocnaTxt).replace(/\s/g, '').replace(',', '.'));
+  return isFinite(x) && eurNaCenty(x) === cistaCenty;
+}
+// odtlačok nastavení: po zmene nastavení sa staré zhody s pásku už nepočítajú
+function hashProfil(o) {
+  const s = JSON.stringify(o); let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+// mesiace = db.mesiace; overené = aspoň jeden uložený mesiac s presnou zhodou (a s rovnakými nastaveniami, ak je daný hash)
+function overenieFirmy(mesiace, hash) {
+  const kl = Object.keys(mesiace || {}).filter(k => hash == null || mesiace[k].profil === hash);
+  const zhody = kl.filter(k => mesiace[k].vyp && jeZhoda(mesiace[k].vyp.cista, mesiace[k].skutocna));
+  return { overene: zhody.length > 0, zhody: zhody.length, zadanych: kl.filter(k => mesiace[k].skutocna).length };
+}
+// porovnanie po riadkoch: v = výsledok vypocet(); paska = { hruba, odvodySpolu, dan, cista, naUcet } v eurách (text alebo číslo)
+function porovnajRiadky(v, paska) {
+  const out = [];
+  for (const [k, nazov] of [['hruba', 'Hrubá mzda'], ['odvodySpolu', 'Odvody spolu'], ['dan', 'Daň'], ['cista', 'Čistá mzda'], ['naUcet', 'Na účet']]) {
+    if (paska[k] == null || String(paska[k]).trim() === '') continue;
+    const p = eurNaCenty(parseFloat(String(paska[k]).replace(/\s/g, '').replace(',', '.')));
+    out.push({ kluc: k, nazov, odhad: v[k], paska: p, rozdiel: p - v[k] });
+  }
+  return out;
+}
+
+const CORE = { KONFIGY, PRAVIDLA, overOsobne, konfigPre, obdobie, vypocet, priemer, zmenyStravne, bonusSuma,
+               pomocka, pnNahrada, mesiacPosun, predoslyKvartal, roundDiv, eurNaCenty, eurNaSadzbu4,
+               jeZhoda, overenieFirmy, hashProfil, porovnajRiadky };
+/*CORE-END*/
+</script>
+
+<script>
+// ====================== UI ======================
+const LS = 'odhadMzdyFirma.v1';          // iný kľúč než osobná appka, aby sa dáta nemiešali
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const POLIA = ['P','V','E','nocZ','aDov','aLv','aPn','hodiny','nadcas','sobota','nedela','sviatok','noc','dovolenkaH','odmeny','avg','zmeny','lvH','lvDni','pnDni','skut','pHruba','pOdvody','pDan','pNaUcet'];
+const AUTO = ['hodiny','nadcas','noc','dovolenkaH','avg','zmeny','lvH','lvDni','pnDni'];
+const POROVNAVACIE = ['skut','pHruba','pOdvody','pDan','pNaUcet'];
+
+let db = nacitaj();
+let OSOBNE = db.nast.osobne || null;
+let bonusVstup = {};                      // id bonusu -> text ručného prepisu
+function nacitaj() {
+  try { const d = JSON.parse(localStorage.getItem(LS)); if (d && d.mesiace) return d; } catch (e) {}
+  return { verzia: 1, nast: { pomocka: true }, mesiace: {} };
+}
+function uloz() { try { localStorage.setItem(LS, JSON.stringify(db)); } catch (e) {} }
+
+function potvrd(t) {
+  return new Promise(res => {
+    $('mtxt').textContent = t; $('modal').hidden = false;
+    const z = v => { $('modal').hidden = true; $('mAno').onclick = $('mNie').onclick = null; res(v); };
+    $('mAno').onclick = () => z(true); $('mNie').onclick = () => z(false);
+  });
+}
+const parse = t => { const x = parseFloat(String(t == null ? '' : t).trim().replace(/\s/g, '').replace(',', '.')); return isNaN(x) ? null : x; };
+const num = id => { const n = parse($(id).value); return n == null ? 0 : n; };
+const maHodnotu = id => $(id).value.trim() !== '';
+const txt = n => String(Math.round(n * 10000) / 10000).replace('.', ',');
+const eur = c => (c / 100).toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const manual = id => $(id).classList.contains('manual');
+function nastav(id, v) { if (!manual(id)) $(id).value = v === '' ? '' : txt(v); }
+function mesiacRec(ym) { return db.mesiace[ym]; }
+
+// ---------------- hlavný výpočet a výpis ----------------
+function obnov() {
+  const ym = $('mesiac').value;
+  $('chyba').innerHTML = '';
+  let cfg;
+  try { cfg = CORE.konfigPre(ym, OSOBNE); } catch (e) { zrus(e.message); return; }
+
+  const pomOn = db.nast.pomocka;
+  $('pomWrap').style.display = pomOn ? '' : 'none';
+  if (pomOn && maHodnotu('P')) {
+    const p = CORE.pomocka({ P: num('P'), V: num('V'), E: num('E'), nocZ: num('nocZ'), aDov: num('aDov'), aLv: num('aLv'), aPn: num('aPn') }, cfg);
+    nastav('hodiny', p.hodiny); nastav('nadcas', p.nadcas); nastav('dovolenkaH', p.dovolenkaH);
+    nastav('lvH', p.lvH); nastav('lvDni', p.lvDni); nastav('pnDni', p.pnDni);
+    if (maHodnotu('nocZ')) nastav('noc', p.noc);
+  }
+
+  const kv = CORE.predoslyKvartal(ym).map(mesiacRec);
+  const hAvg = $('hAvg');
+  if (kv.every(r => r && r.vyp)) {
+    const a = CORE.priemer(kv.map(r => ({ hruba: r.vyp.hruba, dovolenka: r.vyp.dovolenka, hodiny: r.vyp.hodiny })));
+    if (a != null && !manual('avg')) $('avg').value = a.toFixed(4).replace('.', ',');
+    hAvg.textContent = 'auto z ' + CORE.predoslyKvartal(ym).join(', ');
+  } else {
+    if (!manual('avg') && !maHodnotu('avg')) $('avg').value = '';
+    hAvg.textContent = 'chýba história predch. štvrťroka, zadaj ručne z pásky';
+  }
+  if (manual('avg')) hAvg.textContent = 'ručne (páska je záväzná)';
+
+  const r2 = mesiacRec(CORE.mesiacPosun(ym, -2));
+  if (r2 && r2.vyp) { nastav('zmeny', CORE.zmenyStravne(r2.vyp.hodiny, cfg)); $('hZmeny').textContent = manual('zmeny') ? 'ručne' : 'auto z ' + CORE.mesiacPosun(ym, -2); }
+  else { $('hZmeny').textContent = 'chýba mesiac ' + CORE.mesiacPosun(ym, -2) + ', zadaj ručne'; }
+
+  try { vypis(ym, cfg); } catch (e) { zrus(e.message); }
+}
+function zrus(msg) {
+  $('chyba').innerHTML = '<div class="err">' + esc(msg) + '</div>';
+  $('vysl').innerHTML = ''; $('overBanner').innerHTML = ''; $('porovnanie').innerHTML = ''; $('rozdiel').innerHTML = '';
+  $('panelSuma').textContent = '—'; $('panelRozdiel').textContent = ''; posledne = null;
+}
+
+let posledne = null;
+function vstupyMesiaca(ym) {
+  const inp = {
+    mesiac: ym, avg: num('avg'), hodiny: num('hodiny'), nadcas: num('nadcas'), sobota: num('sobota'), nedela: num('nedela'),
+    sviatok: num('sviatok'), noc: num('noc'), dovolenkaH: num('dovolenkaH'), odmeny: num('odmeny'),
+    zmenyStravne: num('zmeny'), lvH: num('lvH'), lvDni: num('lvDni'), pnDni: num('pnDni'), bonusSumy: {}
+  };
+  if (db.nast.pomocka && maHodnotu('P')) { inp.P = num('P'); inp.A = num('aDov') + num('aLv') + num('aPn'); }
+  for (const id in bonusVstup) { const x = parse(bonusVstup[id]); if (x != null) inp.bonusSumy[id] = CORE.eurNaCenty(x); }
+  return inp;
+}
+function vypis(ym, cfg) {
+  const inp = vstupyMesiaca(ym);
+  const v = CORE.vypocet(inp, OSOBNE);
+  posledne = { inp, v };
+  const R = v.riadky;
+  const row = (t, c, cls, tag) => '<div class="row ' + (cls || '') + '"><span>' + esc(t) + (tag ? '<span class="tag">' + tag + '</span>' : '') + '</span><span class="v">' + eur(c) + '</span></div>';
+  const ORI = 'ORIENTAČNÉ';
+  let h = '';
+  h += row('Základ (bez nadčasu)', R.zaklad) + row('Nadčas základ', R.nadcasZaklad) + row('Príplatok za nadčas', R.nadcasPriplatok);
+  h += row('Sobota', R.sobota) + row('Nedeľa', R.nedela) + row('Noc', R.noc) + row('Sviatok', R.sviatok) + row('Dovolenka', R.dovolenka);
+  for (const b of v.bonusy) h += row(b.nazov, b.suma);
+  h += row('Odmeny', R.odmeny);
+  if (R.lv) h += row('LV', R.lv, '', ORI);
+  if (R.pn) h += row('PN – náhrada od zamestnávateľa', R.pn, '', ORI);
+  h += row('HRUBÁ MZDA', v.hruba, 'big');
+  h += row('Zdanená časť stravného (' + v.zmenyStravne + ' × ' + eur(v.stravneObdobie.zdanena) + ')', v.zdanenaStravne, 'sub', v.stravneObdobie.overene ? '' : 'NEOVERENÉ');
+  h += row('Vymeriavací základ', v.vz, 'sub');
+  const nm = { zdravotne: 'Zdravotné 5 %', nemocenske: 'Nemocenské 1,4 %', starobne: 'Starobné 4 %', invalidne: 'Invalidné 3 %', nezamestnanost: 'Nezamestnanosť 1 %' };
+  for (const k in v.odvody) h += row('− ' + nm[k], v.odvody[k], 'sub');
+  h += row('Odvody spolu', v.odvodySpolu);
+  h += row('Nezdaniteľná časť (' + ({ plna: 'plná', vypnuta: 'neuplatnená', vlastna: 'vlastná suma' })[OSOBNE.nezdanitelna.rezim] + ')', v.nezdanitelna, 'sub');
+  h += row('Základ dane (po nezdaniteľnej časti)', v.zakladDane, 'sub');
+  h += row('− Daň 19 %', v.dan);
+  h += row('+ Daňový bonus', v.danBonus);
+  h += row('ČISTÁ MZDA', v.cista, 'big');
+  for (const z of v.zrazky) h += row('− ' + z.nazov, z.suma);
+  h += row('NA ÚČET', v.naUcet, 'big');
+
+  const rM1 = mesiacRec(CORE.mesiacPosun(ym, -1));
+  const nasl = CORE.mesiacPosun(ym, 1);
+  let strKonec = '';
+  try {
+    const cn = CORE.konfigPre(nasl, OSOBNE), sn = CORE.obdobie(cn.osobne.stravne, nasl);
+    if (!sn) strKonec = '<div class="row"><span>Stravné koncom mesiaca</span><span class="v">nemáš zadané pre ' + nasl + '</span></div>';
+    else if (rM1 && rM1.vyp) {
+      const z = CORE.zmenyStravne(rM1.vyp.hodiny, cn);
+      strKonec = row('Stravné, ktoré príde koncom tohto mesiaca (' + z + ' × ' + eur(sn.prispevok) + ')', z * sn.prispevok, '', sn.overene ? '' : 'NEOVERENÉ');
+    } else strKonec = '<div class="row"><span>Stravné, ktoré príde koncom tohto mesiaca</span><span class="v">chýba ' + CORE.mesiacPosun(ym, -1) + '</span></div>';
+  } catch (e) { strKonec = '<div class="row"><span>Stravné koncom mesiaca</span><span class="v">sadzby ' + nasl.slice(0, 4) + ' nemám</span></div>'; }
+  h += '<div style="margin-top:12px">' + strKonec + '<div class="row"><span>Použitý priemerný zárobok</span><span class="v">' + (inp.avg ? inp.avg.toFixed(4).replace('.', ',') + ' €/h' : '—') + '</span></div></div>';
+  if (!inp.avg) h += '<div class="note">Chýba priemerný zárobok, sviatok, dovolenka a nadčas sa počítajú s nulou.</div>';
+  $('vysl').innerHTML = h;
+
+  const ov = CORE.overenieFirmy(db.mesiace, CORE.hashProfil(OSOBNE));
+  let b = ov.overene
+    ? '<div class="note" style="background:var(--manbg);color:var(--tx)">Zhoda s páskou na cent v ' + ov.zhody + ' uloženom mesiaci s týmito nastaveniami. Platí len pre situácie, ktoré tie mesiace obsahovali.</div>'
+    : '<div class="err"><b>NEOVERENÉ pre vašu firmu.</b> Žiadny uložený mesiac sa zatiaľ nezhoduje s páskou na cent (s aktuálnymi nastaveniami). Zadaj nižšie skutočnú čistú mzdu z pásky a ulož mesiac. Porovnanie po riadkoch ti ukáže, čo nesedí.</div>';
+  if (v.neoverene.length) b += '<div class="note">Neoverené časti: ' + esc(v.neoverene.join('; ')) + '.</div>';
+  $('overBanner').innerHTML = b;
+  $('panelSuma').textContent = eur(v.naUcet);
+  rozdiel();
+}
+function rozdiel() {
+  if (!posledne) return;
+  const v = posledne.v;
+  if (!maHodnotu('skut')) { $('rozdiel').innerHTML = ''; $('panelRozdiel').textContent = ''; }
+  else {
+    const d = Math.round((parse($('skut').value) || 0) * 100) - v.cista;
+    $('panelRozdiel').textContent = 'páska ' + (d > 0 ? '+' : '') + eur(d);
+    $('rozdiel').innerHTML = 'Rozdiel čistej (páska − odhad): <b class="' + (d === 0 ? 'pos' : 'neg') + '">' + (d > 0 ? '+' : '') + eur(d) + '</b>';
+  }
+  const por = CORE.porovnajRiadky(v, { hruba: $('pHruba').value, odvodySpolu: $('pOdvody').value, dan: $('pDan').value, cista: $('skut').value, naUcet: $('pNaUcet').value });
+  $('porovnanie').innerHTML = por.map(x => '<div class="row"><span>' + esc(x.nazov) + '<div class="hint">odhad ' + eur(x.odhad) + ' · páska ' + eur(x.paska) + '</div></span><span class="v ' + (x.rozdiel === 0 ? 'pos' : 'neg') + '">' + (x.rozdiel === 0 ? 'zhoda' : (x.rozdiel > 0 ? '+' : '') + eur(x.rozdiel)) + '</span></div>').join('') || '<div class="hint">Vyplň aspoň jeden riadok z pásky.</div>';
+}
+
+function zber() {
+  const vstupy = {}, man = [];
+  POLIA.forEach(id => { vstupy[id] = $(id).value; if (manual(id)) man.push(id); });
+  vstupy.bonusPrepis = Object.assign({}, bonusVstup);
+  return { vstupy, man };
+}
+async function uloZMesiac() {
+  const ym = $('mesiac').value;
+  if (!posledne) return;
+  if (db.mesiace[ym] && !(await potvrd('Mesiac ' + ym + ' už je v histórii. Prepísať?'))) return;
+  const { vstupy, man } = zber();
+  const R = posledne.v.riadky;
+  db.mesiace[ym] = { mesiac: ym, vstupy, man, profil: CORE.hashProfil(OSOBNE),
+    vyp: { hruba: posledne.v.hruba, dovolenka: R.dovolenka, hodiny: posledne.inp.hodiny, cista: posledne.v.cista, naUcet: posledne.v.naUcet },
+    skutocna: $('skut').value };
+  uloz(); histRender(); obnov();
+}
+function nacitajMesiac(ym) {
+  const r = db.mesiace[ym]; if (!r) return;
+  $('mesiac').value = ym;
+  POLIA.forEach(id => { $(id).value = r.vstupy[id] || ''; $(id).classList.toggle('manual', (r.man || []).includes(id)); });
+  bonusVstup = Object.assign({}, r.vstupy.bonusPrepis || {});
+  bonusRender(); obnov(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function histRender() {
+  const kl = Object.keys(db.mesiace).sort().reverse();
+  $('hist').innerHTML = kl.length ? kl.map(k => {
+    const r = db.mesiace[k]; let d = '';
+    if (r.skutocna) { const x = Math.round((parse(r.skutocna) || 0) * 100) - r.vyp.cista; d = ' · páska: ' + (x === 0 ? 'zhoda' : (x > 0 ? '+' : '') + eur(x)); }
+    return '<div class="hist"><div data-open="' + esc(k) + '"><b>' + esc(k) + '</b><div class="hint">odhad na účet ' + eur(r.vyp.naUcet) + ', čistá ' + eur(r.vyp.cista) + d + '</div></div><button class="del" data-del="' + esc(k) + '">Zmazať</button></div>';
+  }).join('') : '<div class="hint">Zatiaľ prázdne. Priemer a stravné sa dopočítajú, keď uložíš mesiace.</div>';
+}
+
+// vstupné polia bonusov pre aktuálny mesiac
+function bonusRender() {
+  const ym = $('mesiac').value, bs = OSOBNE ? OSOBNE.bonusy.filter(b => b.zapnuty) : [];
+  $('bonusWrap').hidden = !bs.length;
+  $('bonusVstupy').innerHTML = bs.map(b => {
+    const ob = CORE.obdobie(b.sumy, ym), pl = ob ? txt(ob.suma / 100) : '0';
+    const val = bonusVstup[b.id] || '';
+    return '<label>' + esc(b.nazov) + ' (€) <button class="mini" data-bres="' + esc(b.id) + '">↺</button></label><input type="text" inputmode="decimal" data-bon="' + esc(b.id) + '" class="' + (val.trim() ? 'manual' : '') + '" value="' + esc(val) + '" placeholder="' + pl + ' (z nastavení)">';
+  }).join('');
+}
+
+// ---------------- sprievodca nastavením ----------------
+const PRAVIDLA_NAZVY = { plny: 'Plný vždy', plny_nula_pn: 'Plný, pri PN nula', pomerne_zmeny: 'Pomerne podľa zmien', prahy_lv_pn: 'Podľa dní LV a PN (prahy)' };
+const PRAVIDLA_POPIS = {
+  plny: 'Suma sa vypláca vždy celá.',
+  plny_nula_pn: 'Plná suma. Ak máš v mesiaci aspoň 1 deň PN, bonus je nula.',
+  pomerne_zmeny: 'Suma × (plánované − chýbajúce zmeny) ÷ plánované zmeny. Funguje s Pomôckou (P a neprítomnosti).',
+  prahy_lv_pn: 'Percento podľa počtu dní LV: pod prvým prahom 100 %, od prahu 1 percento 1, od prahu 2 percento 2. PN môže bonus vynulovať.'
+};
+const KROKY = ['Mzda a zmeny', 'Príplatky', 'Daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
+let W = null, wKrok = 0, wMozeZrusit = false;
+
+function wDefault() {
+  const k = CORE.KONFIGY[2026], mh = k.minHodinova4 / 10000;
+  return { hod: '', zmenaH: '11', nocH: '7',
+    sob: txt(mh * k.priplatkyPct.sobota / 100), ned: txt(mh * k.priplatkyPct.nedela / 100), noc: txt(mh * k.priplatkyPct.noc / 100), nadPct: String(k.nadcasPct),
+    nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '',
+    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: [], zrazky: [], pnDvz: '0' };
+}
+function wZProfilu(p) {
+  return { hod: txt(p.hodinovaSadzba4 / 10000), zmenaH: txt(p.zmenaH), nocH: txt(p.nocnaZmenaH),
+    sob: txt(p.priplatky.sobota4 / 10000), ned: txt(p.priplatky.nedela4 / 10000), noc: txt(p.priplatky.noc4 / 10000), nadPct: txt(p.priplatky.nadcasPct),
+    nczd: p.nezdanitelna.rezim, nczdSuma: p.nezdanitelna.suma != null ? txt(p.nezdanitelna.suma / 100) : '',
+    do15: String(p.deti.do15), od15: String(p.deti.od15), dbRezim: p.danBonus.rezim, dbSuma: p.danBonus.suma != null ? txt(p.danBonus.suma / 100) : '',
+    stravne: p.stravne.map(s => ({ od: s.od, prispevok: txt(s.prispevok / 100), zdanena: txt(s.zdanena / 100), overene: s.overene })),
+    bonusy: p.bonusy.map(b => {
+      const pr = (b.prahy || []).slice().sort((x, y) => x.odDni - y.odDni);
+      return { id: b.id, nazov: b.nazov, zapnuty: b.zapnuty, pravidlo: b.pravidlo, pnNula: !!b.pnNula,
+        sumy: b.sumy.map(s => ({ od: s.od, suma: txt(s.suma / 100) })),
+        p1d: pr[0] ? String(pr[0].odDni) : '2', p1p: pr[0] ? String(pr[0].pct) : '50', p2d: pr[1] ? String(pr[1].odDni) : '3', p2p: pr[1] ? String(pr[1].pct) : '0' };
+    }),
+    zrazky: p.zrazky.map(z => ({ nazov: z.nazov, suma: txt(z.suma / 100) })), pnDvz: txt(p.pn.dvzDen4 / 10000) };
+}
+function wZostavProfil() {
+  const E = CORE.eurNaCenty, S4 = CORE.eurNaSadzbu4, n = x => parse(x);
+  const ids = new Set();
+  return {
+    hodinovaSadzba4: S4(n(W.hod)), zmenaH: n(W.zmenaH), nocnaZmenaH: n(W.nocH),
+    priplatky: { sobota4: S4(n(W.sob)), nedela4: S4(n(W.ned)), noc4: S4(n(W.noc)), nadcasPct: n(W.nadPct) },
+    nezdanitelna: W.nczd === 'vlastna' ? { rezim: 'vlastna', suma: E(n(W.nczdSuma)) } : { rezim: W.nczd },
+    deti: { do15: parseInt(W.do15, 10) || 0, od15: parseInt(W.od15, 10) || 0 },
+    danBonus: W.dbRezim === 'vlastny' ? { rezim: 'vlastny', suma: E(n(W.dbSuma)) } : { rezim: 'auto' },
+    stravne: W.stravne.map(s => ({ od: s.od, prispevok: E(n(s.prispevok)), zdanena: E(n(s.zdanena)), overene: !!s.overene })),
+    bonusy: W.bonusy.map((b, i) => {
+      let id = b.id || ('b' + i); while (ids.has(id)) id += 'x'; ids.add(id);
+      const o = { id, nazov: b.nazov.trim(), zapnuty: !!b.zapnuty, pravidlo: b.pravidlo, sumy: b.sumy.map(s => ({ od: s.od, suma: E(n(s.suma)) })) };
+      if (b.pravidlo === 'prahy_lv_pn') { o.pnNula = !!b.pnNula; o.prahy = [{ odDni: n(b.p1d), pct: n(b.p1p) }, { odDni: n(b.p2d), pct: n(b.p2p) }].filter(x => x.odDni > 0); }
+      return o;
+    }),
+    zrazky: W.zrazky.map(z => ({ nazov: z.nazov.trim(), suma: E(n(z.suma)) })), pn: { dvzDen4: S4(n(W.pnDvz) || 0) }
+  };
+}
+const wGet = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+function wSet(o, p, v) { const k = p.split('.'), l = k.pop(); k.reduce((a, x) => a[x], o)[l] = v; }
+const wIn = (lab, path, hint, mode) => '<label>' + lab + '</label><input type="text" inputmode="' + (mode || 'decimal') + '" data-w="' + path + '" value="' + esc(wGet(W, path)) + '">' + (hint ? '<div class="hint">' + hint + '</div>' : '');
+const wSel = (lab, path, opts, hint) => '<label>' + lab + '</label><select data-w="' + path + '" data-re="1">' + Object.keys(opts).map(k => '<option value="' + k + '"' + (wGet(W, path) === k ? ' selected' : '') + '>' + esc(opts[k]) + '</option>').join('') + '</select>' + (hint ? '<div class="hint">' + hint + '</div>' : '');
+const wChk = (lab, path, re) => '<div class="chk"><input type="checkbox" data-w="' + path + '"' + (re ? ' data-re="1"' : '') + (wGet(W, path) ? ' checked' : '') + '><label style="margin:0;color:var(--tx)">' + lab + '</label></div>';
+const zdrojLink = (i) => { const z = CORE.KONFIGY[2026].zdroje[i]; return '<a href="' + esc(z.url) + '" target="_blank" rel="noopener">' + esc(z.co) + '</a>'; };
+
+function wKrokHtml() {
+  switch (wKrok) {
+    case 0: return wIn('Hodinová mzda (€/h)', 'hod', 'Z pásky, riadok „Zákl. plat“.') + wIn('Hodín v jednej zmene', 'zmenaH', 'Odpracované hodiny jednej zmeny (u nás 11).') + wIn('Nočných hodín v nočnej zmene', 'nocH', 'Koľko hodín z nočnej zmeny sa počíta ako nočná práca (u nás 7).');
+    case 1: return '<div class="note">Predvyplnené sú zákonné minimá pre 2026 (sobota 50 %, nedeľa 100 %, noc 40 % z minimálnej hodinovej mzdy 5,259 €; nadčas 25 %). Tvoj zamestnávateľ ich môže mať vyššie a minimálna mzda je tu zaokrúhlená. <b>Prepíš ich podľa pásky:</b> sadzba = suma za riadok ÷ hodiny.<br>Zdroj: ' + zdrojLink(3) + '</div>'
+      + wIn('Sobota (€/h)', 'sob') + wIn('Nedeľa (€/h)', 'ned') + wIn('Noc (€/h)', 'noc') + wIn('Príplatok za nadčas (% z priemerného zárobku)', 'nadPct') + '<div class="hint">Sviatok sa počíta z priemerného zárobku.</div>';
+    case 2: return wSel('Nezdaniteľná časť základu dane', 'nczd', { plna: 'Plná suma (497,23 € mesačne)', vypnuta: 'Zamestnávateľ ju neuplatňuje', vlastna: 'Vlastná suma' }, 'Pri vyššom príjme sa kráti, vtedy zvoľ vlastnú sumu z pásky (riadok „Daňov. −“). Zdroj: ' + zdrojLink(0))
+      + (W.nczd === 'vlastna' ? wIn('Nezdaniteľná časť (€ mesačne)', 'nczdSuma') : '')
+      + wIn('Počet detí do 15 rokov', 'do15', 'Daňový bonus 100 € mesačne na dieťa.', 'numeric') + wIn('Počet detí od 15 do 18 rokov', 'od15', 'Daňový bonus 50 € mesačne na dieťa.', 'numeric')
+      + wSel('Daňový bonus', 'dbRezim', { auto: 'Vypočítať z počtu detí', vlastny: 'Vlastná suma' }, 'Podmienky nároku (minimálny príjem) appka nekontroluje. Zdroj: ' + zdrojLink(1))
+      + (W.dbRezim === 'vlastny' ? wIn('Daňový bonus (€ mesačne)', 'dbSuma') : '');
+    case 3: return '<div class="hint">Stravné: príspevok a zdanená časť na jednu zmenu. Z pásky: „Fin. príspevok na stravu“ ÷ počet zmien a „z toho zdanené“ ÷ počet zmien. Ak sa sumy menia, pridaj ďalšie obdobie.</div>'
+      + W.stravne.map((s, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Platí od mesiaca (RRRR-MM)', 'stravne.' + i + '.od', '', 'text') + '</div><div>' + wIn('Príspevok na zmenu (€)', 'stravne.' + i + '.prispevok') + '</div><div>' + wIn('Zdanená časť na zmenu (€)', 'stravne.' + i + '.zdanena') + '</div></div>'
+        + wChk('Overené na reálnej páske', 'stravne.' + i + '.overene') + '<button class="del" data-act="del-str:' + i + '">Zmazať obdobie</button></div>').join('')
+      + '<div class="btns"><button class="sec" data-act="add-str">+ Pridať obdobie</button></div>';
+    case 4: return '<div class="hint">Každý bonus má názov, sumu a pravidlo krátenia. Môžeš mať žiadny, jeden alebo viac.</div>'
+      + W.bonusy.map((b, i) => '<div class="bonusbox">' + wChk('Zapnutý', 'bonusy.' + i + '.zapnuty') + wIn('Názov', 'bonusy.' + i + '.nazov', '', 'text')
+        + wSel('Pravidlo krátenia', 'bonusy.' + i + '.pravidlo', PRAVIDLA_NAZVY, PRAVIDLA_POPIS[b.pravidlo])
+        + b.sumy.map((s, j) => '<div class="grid"><div>' + wIn('Suma (€)', 'bonusy.' + i + '.sumy.' + j + '.suma') + '</div><div>' + wIn('Platí od (RRRR-MM)', 'bonusy.' + i + '.sumy.' + j + '.od', '', 'text') + '</div></div>' + (b.sumy.length > 1 ? '<button class="del" data-act="del-sumy:' + i + ':' + j + '">Zmazať riadok</button>' : '')).join('')
+        + '<div class="btns"><button class="sec" data-act="add-sumy:' + i + '">+ Suma sa mení od mesiaca</button></div>'
+        + (b.pravidlo === 'prahy_lv_pn' ? '<div class="grid"><div>' + wIn('Prah 1: od koľkých dní LV', 'bonusy.' + i + '.p1d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p1p', '', 'numeric') + '</div><div>' + wIn('Prah 2: od koľkých dní LV', 'bonusy.' + i + '.p2d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p2p', '', 'numeric') + '</div></div>' + wChk('Pri PN je bonus nula', 'bonusy.' + i + '.pnNula') : '')
+        + '<button class="del" data-act="del-bonus:' + i + '">Zmazať bonus</button></div>').join('')
+      + '<div class="btns"><button class="sec" data-act="add-bonus">+ Pridať bonus</button></div>';
+    case 5: return '<div class="hint">Zrážky z čistej mzdy (napr. Multisport, odborová zrážka).</div>'
+      + W.zrazky.map((z, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Názov', 'zrazky.' + i + '.nazov', '', 'text') + '</div><div>' + wIn('Suma (€)', 'zrazky.' + i + '.suma') + '</div></div><button class="del" data-act="del-zr:' + i + '">Zmazať zrážku</button></div>').join('')
+      + '<div class="btns"><button class="sec" data-act="add-zr">+ Pridať zrážku</button></div>'
+      + '<h2 style="margin-top:16px">PN <span class="tag">NEOVERENÉ</span></h2>' + wIn('Denný vymeriavací základ pre PN (€)', 'pnDvz', 'Z pásky „DVZ náhr.“. Ak PN nepoužívaš, nechaj 0. Výpočet PN je orientačný.');
+    default: {
+      let p, err = '';
+      try { p = wZostavProfil(); CORE.overOsobne(p); } catch (e) { err = e.message; }
+      if (err) return '<div class="err">' + esc(err) + '</div>';
+      return '<div class="row"><span>Hodinová mzda</span><span class="v">' + esc(W.hod) + ' €/h</span></div>'
+        + '<div class="row"><span>Príplatky sobota / nedeľa / noc</span><span class="v">' + esc(W.sob) + ' / ' + esc(W.ned) + ' / ' + esc(W.noc) + ' €/h</span></div>'
+        + '<div class="row"><span>Nezdaniteľná časť</span><span class="v">' + ({ plna: 'plná', vypnuta: 'neuplatnená', vlastna: esc(W.nczdSuma) + ' €' })[W.nczd] + '</span></div>'
+        + '<div class="row"><span>Deti do 15 / 15–18</span><span class="v">' + p.deti.do15 + ' / ' + p.deti.od15 + '</span></div>'
+        + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
+        + '<div class="row"><span>Zrážky</span><span class="v">' + (p.zrazky.map(z => esc(z.nazov)).join(', ') || 'žiadne') + '</span></div>'
+        + '<div class="note">Odhad bude <b>NEOVERENÉ</b>, kým nezadáš skutočnú čistú mzdu z pásky a nezhoduje sa na cent. Po zmene nastavení sa overenie zruší.</div>';
+    }
+  }
+}
+function wKrokChyba() {
+  const ok = (x, min) => { const v = parse(x); return v != null && v >= (min == null ? 0 : min); };
+  const mes = s => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+  switch (wKrok) {
+    case 0: return !ok(W.hod, 0.0001) ? 'Zadaj hodinovú mzdu (číslo väčšie ako 0).' : !ok(W.zmenaH, 0.1) ? 'Zadaj hodiny jednej zmeny.' : !ok(W.nocH) ? 'Zadaj nočné hodiny (aj 0).' : '';
+    case 1: return ![W.sob, W.ned, W.noc, W.nadPct].every(x => ok(x)) ? 'Vyplň všetky príplatky číslom (aj 0).' : '';
+    case 2: return W.nczd === 'vlastna' && !ok(W.nczdSuma) ? 'Zadaj vlastnú nezdaniteľnú časť.' : (!/^\d+$/.test(W.do15) || !/^\d+$/.test(W.od15)) ? 'Počet detí zadaj celým číslom (aj 0).' : W.dbRezim === 'vlastny' && !ok(W.dbSuma) ? 'Zadaj vlastný daňový bonus.' : '';
+    case 3: return W.stravne.some(s => !mes(s.od) || !ok(s.prispevok) || !ok(s.zdanena)) ? 'Stravné: mesiac zadaj ako RRRR-MM (napr. 2026-01) a obe sumy číslom.' : '';
+    case 4: return W.bonusy.some(b => !b.nazov.trim() || b.sumy.some(s => !mes(s.od) || !ok(s.suma)) || (b.pravidlo === 'prahy_lv_pn' && ![b.p1d, b.p1p, b.p2d, b.p2p].every(x => ok(x)))) ? 'Bonus: vyplň názov, sumy a mesiace (RRRR-MM), prípadne prahy.' : '';
+    case 5: return W.zrazky.some(z => !z.nazov.trim() || !ok(z.suma)) ? 'Zrážka: vyplň názov a sumu.' : !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
+  }
+  return '';
+}
+function wRender() {
+  $('wizKrok').textContent = 'Krok ' + (wKrok + 1) + ' z ' + KROKY.length + ': ' + KROKY[wKrok];
+  $('wizBody').innerHTML = wKrokHtml();
+  $('wizSpat').hidden = wKrok === 0; $('wizDalej').textContent = wKrok === KROKY.length - 1 ? 'Uložiť nastavenia' : 'Ďalej';
+  $('wizZrus').hidden = !wMozeZrusit;
+}
+function wOtvor(zProfilu) {
+  W = zProfilu ? wZProfilu(zProfilu) : wDefault(); wKrok = 0; wMozeZrusit = !!zProfilu;
+  $('wizChyba').innerHTML = ''; $('secWiz').hidden = false; $('secVstupy').hidden = $('secVysl').hidden = true; wRender(); window.scrollTo({ top: 0 });
+}
+function wZavri() { $('secWiz').hidden = true; $('secVstupy').hidden = $('secVysl').hidden = !OSOBNE; }
+$('wizBody').addEventListener('input', e => {
+  const p = e.target.dataset.w; if (!p) return;
+  wSet(W, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+});
+$('wizBody').addEventListener('change', e => {
+  const p = e.target.dataset.w; if (!p) return;
+  wSet(W, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+  if (e.target.dataset.re) wRender();
+});
+$('wizBody').addEventListener('click', e => {
+  const a = e.target.dataset.act; if (!a) return;
+  const [k, i, j] = a.split(':');
+  if (k === 'add-str') W.stravne.push({ od: '2026-01', prispevok: '', zdanena: '', overene: false });
+  else if (k === 'del-str') W.stravne.splice(+i, 1);
+  else if (k === 'add-bonus') W.bonusy.push({ id: 'b' + Date.now().toString(36), nazov: '', zapnuty: true, pravidlo: 'plny', pnNula: true, sumy: [{ od: '2026-01', suma: '' }], p1d: '2', p1p: '50', p2d: '3', p2p: '0' });
+  else if (k === 'del-bonus') W.bonusy.splice(+i, 1);
+  else if (k === 'add-sumy') W.bonusy[+i].sumy.push({ od: '', suma: '' });
+  else if (k === 'del-sumy') W.bonusy[+i].sumy.splice(+j, 1);
+  else if (k === 'add-zr') W.zrazky.push({ nazov: '', suma: '' });
+  else if (k === 'del-zr') W.zrazky.splice(+i, 1);
+  wRender();
+});
+$('wizSpat').onclick = () => { if (wKrok > 0) { wKrok--; $('wizChyba').innerHTML = ''; wRender(); window.scrollTo({ top: 0 }); } };
+$('wizZrus').onclick = () => { wZavri(); init(); };
+$('wizDalej').onclick = async () => {
+  const ch = wKrokChyba();
+  if (ch) { $('wizChyba').innerHTML = '<div class="err">' + esc(ch) + '</div>'; return; }
+  $('wizChyba').innerHTML = '';
+  if (wKrok < KROKY.length - 1) { wKrok++; wRender(); window.scrollTo({ top: 0 }); return; }
+  try {
+    const p = wZostavProfil(); CORE.overOsobne(p);
+    if (OSOBNE && CORE.hashProfil(p) !== CORE.hashProfil(OSOBNE) && Object.keys(db.mesiace).length && !(await potvrd('Zmena nastavení zruší overenie „zhoda s pásku“ pre doterajšie mesiace, kým znova nezadáš pásku. Uložiť?'))) return;
+    db.nast.osobne = p; OSOBNE = p; uloz(); wZavri(); bonusVstup = {}; init();
+  } catch (e) { $('wizChyba').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+};
+$('btnWiz').onclick = () => wOtvor(OSOBNE);
+
+// ---------------- udalosti ----------------
+document.addEventListener('input', e => {
+  const t = e.target, id = t.id;
+  if (t.dataset && t.dataset.bon) { bonusVstup[t.dataset.bon] = t.value; t.classList.toggle('manual', t.value.trim() !== ''); obnov(); return; }
+  if (id === 'mesiac') { AUTO.forEach(a => $(a).classList.remove('manual')); bonusVstup = {}; bonusRender(); obnov(); return; }
+  if (!POLIA.includes(id)) return;
+  if (AUTO.includes(id)) $(id).classList.add('manual');
+  if (POROVNAVACIE.includes(id)) rozdiel(); else obnov();
+});
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.reset) { $(t.dataset.reset).classList.remove('manual'); $(t.dataset.reset).value = ''; obnov(); }
+  if (t.dataset.bres) { delete bonusVstup[t.dataset.bres]; bonusRender(); obnov(); }
+  if (t.dataset.open) nacitajMesiac(t.dataset.open);
+  if (t.closest && t.closest('[data-open]') && !t.dataset.del) nacitajMesiac(t.closest('[data-open]').dataset.open);
+  if (t.dataset.del) { const k = t.dataset.del; potvrd('Zmazať ' + k + ' z histórie?').then(ok => { if (ok) { delete db.mesiace[k]; uloz(); histRender(); obnov(); } }); }
+});
+$('btnUloz').onclick = uloZMesiac;
+$('setPom').onchange = e => { db.nast.pomocka = e.target.checked; uloz(); obnov(); };
+function stiahni(meno) {
+  const b = new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = meno; a.click();
+}
+const dnes = () => new Date().toISOString().slice(0, 10);
+function exportInfo() {
+  const e = db.nast.poslednyExport, n = Object.keys(db.mesiace).length;
+  if (!e) { $('hExport').innerHTML = n || OSOBNE ? '<span class="neg">Zálohu si ešte nikdy neurobil.</span> Dáta sú len v tomto zariadení.' : 'Posledný export: nikdy.'; return; }
+  const d = Math.floor((Date.now() - new Date(e)) / 864e5);
+  $('hExport').innerHTML = (d > 30 && n ? '<span class="neg">' : '<span>') + 'Posledný export: ' + (d === 0 ? 'dnes' : 'pred ' + d + ' dňami') + '.</span>';
+}
+const FARBY = { modra: [215, 1], zelena: [150, 1], fialova: [270, 1], siva: [215, 0.04] };
+function vzhladPouzi() {
+  const r = document.documentElement, t = db.nast.tema || 'auto', f = FARBY[db.nast.farba || 'modra'];
+  if (t === 'auto') r.removeAttribute('data-tema'); else r.setAttribute('data-tema', t);
+  r.style.setProperty('--h', f[0]); r.style.setProperty('--sat', f[1]);
+}
+function panelPouzi() { $('panel').style.display = db.nast.panel !== false ? '' : 'none'; }
+function exportMark() { db.nast.poslednyExport = new Date().toISOString(); uloz(); exportInfo(); }
+$('btnExp').onclick = () => { $('expTxt').value = JSON.stringify(db, null, 1); $('expPanel').hidden = false; };
+$('btnKop').onclick = async () => {
+  exportMark(); $('expTxt').value = JSON.stringify(db, null, 1);
+  try { await navigator.clipboard.writeText($('expTxt').value); } catch (e) { $('expTxt').select(); try { document.execCommand('copy'); } catch (e2) {} }
+};
+$('btnStiahni').onclick = () => { exportMark(); $('expTxt').value = JSON.stringify(db, null, 1); try { stiahni('odhad-mzdy-firma-zaloha-' + dnes() + '.json'); } catch (e) {} };
+$('setTema').onchange = e => { db.nast.tema = e.target.value; uloz(); vzhladPouzi(); };
+$('setFarba').onchange = e => { db.nast.farba = e.target.value; uloz(); vzhladPouzi(); };
+$('setPanel').onchange = e => { db.nast.panel = e.target.checked; uloz(); panelPouzi(); };
+function importuj(text) {
+  try {
+    const d = JSON.parse(text);
+    if (!d || typeof d.mesiace !== 'object' || d.mesiace === null) throw new Error('zlý formát');
+    if (d.nast && d.nast.osobne) { try { CORE.overOsobne(d.nast.osobne); } catch (e) { throw new Error('osobné nastavenia v zálohe sú chybné (' + e.message + ')'); } }
+    if (Object.keys(db.mesiace).length || OSOBNE) {
+      try { localStorage.setItem(LS + '.predImportom', JSON.stringify(db)); } catch (e) {}
+      try { stiahni('odhad-mzdy-firma-zaloha-pred-importom-' + dnes() + '.json'); } catch (e) {}
+    }
+    const pe = (d.nast && d.nast.poslednyExport) || db.nast.poslednyExport;
+    const oldOsob = db.nast.osobne;
+    db = { verzia: 1, nast: Object.assign({ pomocka: true }, d.nast), mesiace: d.mesiace };
+    if (pe) db.nast.poslednyExport = pe;
+    if (!db.nast.osobne && oldOsob) db.nast.osobne = oldOsob;
+    uloz(); $('chybaImp').innerHTML = ''; bonusVstup = {}; init();
+  } catch (err) { $('chybaImp').innerHTML = '<div class="err">Import zlyhal: ' + esc(err instanceof SyntaxError ? 'súbor nie je platný JSON' : err.message) + '</div>'; }
+}
+$('btnImp').onclick = () => $('fileImp').click();
+$('fileImp').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => importuj(rd.result);
+  rd.readAsText(f); e.target.value = '';
+};
+$('btnImpTxt').onclick = () => { importuj($('impTxt').value); $('impTxt').value = ''; };
+function osobStav() { $('osobStav').innerHTML = OSOBNE ? '<span class="pos">Osobné nastavenia: uložené.</span> Sú len v tomto zariadení.' : '<span class="neg">Osobné nastavenia chýbajú.</span> Bez nich appka nič nespočíta.'; }
+function zdrojeRender() {
+  const k = CORE.KONFIGY[2026];
+  $('zdroje').innerHTML = '<div class="hint">Sadzby ' + k.rok + ' podľa týchto zdrojov:</div>' + k.zdroje.map(z => '<div class="hint"><a href="' + esc(z.url) + '" target="_blank" rel="noopener">' + esc(z.co) + '</a></div>').join('')
+    + '<div class="hint" style="margin-top:8px"><b>Zatiaľ nepotvrdené na oficiálnom zdroji:</b></div>' + k.neoverene.map(x => '<div class="hint">• ' + esc(x) + '</div>').join('');
+}
+function vratInfo() { let ma = false; try { ma = !!localStorage.getItem(LS + '.predImportom'); } catch (e) {} $('btnVrat').hidden = !ma; }
+$('btnVrat').onclick = async () => {
+  if (!(await potvrd('Vrátiť dáta do stavu tesne pred posledným importom? Aktuálne dáta sa prepíšu.'))) return;
+  try { db = JSON.parse(localStorage.getItem(LS + '.predImportom')); localStorage.removeItem(LS + '.predImportom'); uloz(); init(); } catch (e) { $('chybaImp').innerHTML = '<div class="err">Vrátenie zlyhalo.</div>'; }
+};
+
+function init() {
+  if (!$('mesiac').value) { const d = new Date(); $('mesiac').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  $('setPom').checked = !!db.nast.pomocka;
+  $('setPanel').checked = db.nast.panel !== false;
+  $('setTema').value = db.nast.tema || 'auto'; $('setFarba').value = db.nast.farba || 'modra';
+  OSOBNE = db.nast.osobne || null;
+  if (OSOBNE) { try { CORE.overOsobne(OSOBNE); } catch (e) { OSOBNE = null; } }
+  vzhladPouzi(); panelPouzi(); exportInfo(); vratInfo(); osobStav(); zdrojeRender();
+  histRender(); bonusRender();
+  if (!OSOBNE) { if ($('secWiz').hidden) wOtvor(null); }
+  else { $('secWiz').hidden = true; $('secVstupy').hidden = $('secVysl').hidden = false; obnov(); }
+}
+init();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }</script>
+</body>
+</html>
