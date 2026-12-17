@@ -157,3 +157,14 @@ test('odvody: neznáma alebo nezmyselná sadzba sa odmietne', () => {
   assert.throws(() => CORE.vypocet(vstup(), profil({ odvodyPromile: { hocico: 5 } })), /odvodyPromile/);
   assert.throws(() => CORE.vypocet(vstup(), profil({ odvodyPromile: { zdravotne: 5000 } })), /odvodyPromile/);
 });
+
+test('plán zmien na rok: platné hodnoty sa použijú, nezmysly sa odmietnu', () => {
+  const p = profil({ plan: { '2026-05': 16, '2026-11': 15 } });
+  assert.equal(CORE.planPre(p, '2026-05'), 16);
+  assert.equal(CORE.planPre(p, '2026-11'), 15);
+  assert.equal(CORE.planPre(p, '2026-06'), null);        // mesiac mimo plánu
+  assert.equal(CORE.planPre(profil(), '2026-05'), null);  // bez plánu
+  assert.doesNotThrow(() => CORE.vypocet(vstup(), p));
+  assert.throws(() => CORE.vypocet(vstup(), profil({ plan: { '2026-05': 40 } })), /plan/);
+  assert.throws(() => CORE.vypocet(vstup(), profil({ plan: { hocico: 10 } })), /plan/);
+});

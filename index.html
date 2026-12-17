@@ -85,7 +85,7 @@ a{color:var(--acc)}
     <details open id="pomDet">
       <summary>Pomôcka (šichtovnica)</summary>
       <div class="grid">
-        <div><label>P – plánované zmeny</label><input type="text" inputmode="decimal" id="P"></div>
+        <div><label>P – plánované zmeny <button class="mini" data-reset="P">↺</button></label><input type="text" inputmode="decimal" id="P" data-auto><div class="hint" id="hP"></div></div>
         <div><label>V – preplatená dovolenka (dni)</label><input type="text" inputmode="decimal" id="V"></div>
         <div><label>E – extra nadčasové zmeny</label><input type="text" inputmode="decimal" id="E"></div>
         <div><label>Nočné zmeny (počet)</label><input type="text" inputmode="decimal" id="nocZ"></div>
@@ -252,10 +252,14 @@ function overOsobne(o) {
   c(o && Array.isArray(o.bonusy) && o.bonusy.every(bonusOk) && new Set(o.bonusy.map(b => b.id)).size === o.bonusy.length, 'bonusy');
   c(o && Array.isArray(o.zrazky) && o.zrazky.every(x => x && typeof x.nazov === 'string' && cislo(x.suma) && x.suma >= 0), 'zrazky');
   c(o && o.pn && cislo(o.pn.dvzDen4) && o.pn.dvzDen4 >= 0, 'pn');
+  c(!o || o.plan == null || (typeof o.plan === 'object' && Object.keys(o.plan).every(k => jeMesiac(k) && cislo(o.plan[k]) && o.plan[k] >= 0 && o.plan[k] <= 31)), 'plan');
   c(!o || o.odvodyPromile == null || (typeof o.odvodyPromile === 'object' && Object.keys(o.odvodyPromile).every(k => k in KONFIGY[2026].odvodyPromile && cislo(o.odvodyPromile[k]) && o.odvodyPromile[k] >= 0 && o.odvodyPromile[k] <= 1000)), 'odvodyPromile');
   if (ch.length) throw new Error('Chýbajú alebo sú chybné polia: ' + ch.join(', '));
   return true;
 }
+
+// plánované zmeny pre mesiac z ročného plánu (alebo null, ak mesiac v pláne nie je)
+function planPre(osobne, ym) { const p = osobne && osobne.plan; return p && cislo(p[ym]) ? p[ym] : null; }
 
 function konfigPre(ym, osobne) {
   const r = parseInt(String(ym).slice(0, 4), 10);
@@ -455,7 +459,7 @@ function porovnajRiadky(v, paska) {
   return out;
 }
 
-const CORE = { KONFIGY, PRAVIDLA, overOsobne, konfigPre, obdobie, vypocet, priemer, zmenyStravne, bonusSuma,
+const CORE = { KONFIGY, PRAVIDLA, overOsobne, konfigPre, planPre, obdobie, vypocet, priemer, zmenyStravne, bonusSuma,
                pomocka, pnNahrada, mesiacPosun, predoslyKvartal, roundDiv, eurNaCenty, eurNaSadzbu4,
                jeZhoda, overenieFirmy, hashProfil, porovnajRiadky };
 /*CORE-END*/
@@ -467,7 +471,7 @@ const LS = 'odhadMzdyFirma.v1';          // iný kľúč než osobná appka, aby
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const POLIA = ['P','V','E','nocZ','aDov','aLv','aPn','hodiny','nadcas','sobota','nedela','sviatok','noc','dovolenkaH','odmeny','avg','zmeny','lvH','lvDni','pnDni','skut','pHruba','pOdvody','pDan','pNaUcet'];
-const AUTO = ['hodiny','nadcas','noc','dovolenkaH','avg','zmeny','lvH','lvDni','pnDni'];
+const AUTO = ['P', 'hodiny','nadcas','noc','dovolenkaH','avg','zmeny','lvH','lvDni','pnDni'];
 const POROVNAVACIE = ['skut','pHruba','pOdvody','pDan','pNaUcet'];
 
 let db = nacitaj();
@@ -504,6 +508,9 @@ function obnov() {
 
   const pomOn = db.nast.pomocka;
   $('pomWrap').style.display = pomOn ? '' : 'none';
+  const plan = CORE.planPre(OSOBNE, ym);
+  if (pomOn && plan != null) nastav('P', plan);
+  $('hP').textContent = plan != null ? (manual('P') ? 'ručne (podľa plánu by bolo ' + txt(plan) + ')' : 'z plánu na rok') : (OSOBNE.plan ? 'pre tento mesiac nemáš plán, zadaj ručne' : '');
   if (pomOn && maHodnotu('P')) {
     const p = CORE.pomocka({ P: num('P'), V: num('V'), E: num('E'), nocZ: num('nocZ'), aDov: num('aDov'), aLv: num('aLv'), aPn: num('aPn') }, cfg);
     nastav('hodiny', p.hodiny); nastav('nadcas', p.nadcas); nastav('dovolenkaH', p.dovolenkaH);
@@ -663,7 +670,8 @@ const PRAVIDLA_POPIS = {
   pomerne_zmeny: 'Suma ÷ plánované zmeny (zaokrúhlené na cent) × odpracované zmeny, najviac plná suma. Funguje s Pomôckou (P a neprítomnosti).',
   prahy_lv_pn: 'Percento podľa počtu dní LV: pod prvým prahom 100 %, od prahu 1 percento 1, od prahu 2 percento 2. PN môže bonus vynulovať.'
 };
-const KROKY = ['Mzda a zmeny', 'Príplatky', 'Odvody, daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
+const KROKY = ['Mzda a zmeny', 'Príplatky', 'Odvody, daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Plán zmien na rok', 'Súhrn'];
+const MESIACE = ['Január', 'Február', 'Marec', 'Apríl', 'Máj', 'Jún', 'Júl', 'August', 'September', 'Október', 'November', 'December'];
 let W = null, wKrok = 0, wMozeZrusit = false;
 
 const BONUSY_PRESET = [
@@ -678,7 +686,7 @@ function wDefault() {
   return { hod: '', zmenaH: '11', nocH: '7',
     sob: txt(mh * k.priplatkyPct.sobota / 100), ned: txt(mh * k.priplatkyPct.nedela / 100), noc: txt(mh * k.priplatkyPct.noc / 100), nadPct: String(k.nadcasPct),
     nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '', zdrP: '50', pvn: true,
-    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0' };
+    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0', plan: Array(12).fill('') };
 }
 function wZProfilu(p) {
   return { hod: txt(p.hodinovaSadzba4 / 10000), zmenaH: txt(p.zmenaH), nocH: txt(p.nocnaZmenaH),
@@ -693,7 +701,13 @@ function wZProfilu(p) {
         sumy: b.sumy.map(s => ({ od: s.od, suma: txt(s.suma / 100) })),
         p1d: pr[0] ? String(pr[0].odDni) : '2', p1p: pr[0] ? String(pr[0].pct) : '50', p2d: pr[1] ? String(pr[1].odDni) : '3', p2p: pr[1] ? String(pr[1].pct) : '0' };
     }),
-    zrazky: p.zrazky.map(z => ({ nazov: z.nazov, suma: txt(z.suma / 100) })), pnDvz: txt(p.pn.dvzDen4 / 10000) };
+    zrazky: p.zrazky.map(z => ({ nazov: z.nazov, suma: txt(z.suma / 100) })), pnDvz: txt(p.pn.dvzDen4 / 10000),
+    plan: Array.from({ length: 12 }, (_, i) => { const v = p.plan && p.plan['2026-' + String(i + 1).padStart(2, '0')]; return v != null ? txt(v) : ''; }) };
+}
+function wPlanObjekt() {
+  const o = {};
+  W.plan.forEach((v, i) => { const x = parse(v); if (x != null) o['2026-' + String(i + 1).padStart(2, '0')] = x; });
+  return Object.keys(o).length ? o : undefined;
 }
 function wZostavProfil() {
   const E = CORE.eurNaCenty, S4 = CORE.eurNaSadzbu4, n = x => parse(x);
@@ -712,7 +726,8 @@ function wZostavProfil() {
       if (b.pravidlo === 'prahy_lv_pn') { o.pnNula = !!b.pnNula; o.prahy = [{ odDni: n(b.p1d), pct: n(b.p1p) }, { odDni: n(b.p2d), pct: n(b.p2p) }].filter(x => x.odDni > 0); }
       return o;
     }),
-    zrazky: W.zrazky.map(z => ({ nazov: z.nazov.trim(), suma: E(n(z.suma)) })), pn: { dvzDen4: S4(n(W.pnDvz) || 0) }
+    zrazky: W.zrazky.map(z => ({ nazov: z.nazov.trim(), suma: E(n(z.suma)) })), pn: { dvzDen4: S4(n(W.pnDvz) || 0) },
+    plan: wPlanObjekt()
   };
 }
 const wGet = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -754,6 +769,8 @@ function wKrokHtml() {
       + W.zrazky.map((z, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Názov', 'zrazky.' + i + '.nazov', '', 'text') + '</div><div>' + wIn('Suma (€)', 'zrazky.' + i + '.suma') + '</div></div><button class="del" data-act="del-zr:' + i + '">Zmazať zrážku</button></div>').join('')
       + '<div class="btns"><button class="sec" data-act="add-zr">+ Pridať zrážku</button></div>'
       + '<h2 style="margin-top:16px">PN <span class="tag">NEOVERENÉ</span></h2>' + wIn('Denný vymeriavací základ pre PN (€)', 'pnDvz', 'Z pásky „DVZ náhr.“. Ak PN nepoužívaš, nechaj 0. Výpočet PN je orientačný.');
+    case 6: return '<div class="hint">Koľko zmien máš v pláne v jednotlivých mesiacoch roka 2026 (z rozpisu). Vypíšeš ich raz a appka ich dosadí do pomôcky sama. Mesiac, ktorý nevieš, nechaj prázdny a zadáš ho ručne.</div><div class="grid">'
+      + MESIACE.map((m, i) => '<div>' + wIn(m, 'plan.' + i, '', 'numeric') + '</div>').join('') + '</div>';
     default: {
       let p, err = '';
       try { p = wZostavProfil(); CORE.overOsobne(p); } catch (e) { err = e.message; }
@@ -764,6 +781,7 @@ function wKrokHtml() {
         + '<div class="row"><span>Zdravotné / nezamestnanosť</span><span class="v">' + (Number(W.zdrP) / 10) + ' % / ' + (W.pvn ? '1 %' : 'neplatím') + '</span></div>'
         + '<div class="row"><span>Deti do 15 / 15–18</span><span class="v">' + p.deti.do15 + ' / ' + p.deti.od15 + '</span></div>'
         + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.filter(b => b.zapnuty).map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
+        + '<div class="row"><span>Plán zmien na rok</span><span class="v">' + (p.plan ? Object.keys(p.plan).length : 0) + ' z 12 mesiacov</span></div>'
         + '<div class="row"><span>Zrážky</span><span class="v">' + (p.zrazky.map(z => esc(z.nazov)).join(', ') || 'žiadne') + '</span></div>'
         + '<div class="note">Odhad bude <b>NEOVERENÉ</b>, kým nezadáš skutočnú čistú mzdu z pásky a nezhoduje sa na cent. Po zmene nastavení sa overenie zruší.</div>';
     }
@@ -791,6 +809,7 @@ function wKrokChyba() {
     } return '';
     case 5: for (let i = 0; i < W.zrazky.length; i++) { const z = W.zrazky[i]; if (!z.nazov.trim() || !ok(z.suma)) return 'Zrážka ' + (i + 1) + ': vyplň názov aj sumu.'; }
       return !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
+    case 6: return W.plan.some(v => v.trim() !== '' && !(parse(v) != null && parse(v) >= 0 && parse(v) <= 31)) ? 'Plán zmien: zadaj číslo od 0 do 31 alebo nechaj prázdne.' : '';
   }
   return '';
 }
@@ -855,7 +874,7 @@ $('btnWiz').onclick = () => { if (!$('secWiz').hidden) { window.scrollTo({ top: 
 document.addEventListener('input', e => {
   const t = e.target, id = t.id;
   if (t.dataset && t.dataset.bon) { bonusVstup[t.dataset.bon] = t.value; t.classList.toggle('manual', t.value.trim() !== ''); obnov(); return; }
-  if (id === 'mesiac') { AUTO.forEach(a => $(a).classList.remove('manual')); bonusVstup = {}; bonusRender(); obnov(); return; }
+  if (id === 'mesiac') { AUTO.forEach(a => $(a).classList.remove('manual')); if (OSOBNE && OSOBNE.plan) $('P').value = ''; bonusVstup = {}; bonusRender(); obnov(); return; }
   if (!POLIA.includes(id)) return;
   if (AUTO.includes(id)) $(id).classList.add('manual');
   if (POROVNAVACIE.includes(id)) rozdiel(); else obnov();
