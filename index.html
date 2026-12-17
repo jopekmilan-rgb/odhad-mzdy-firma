@@ -788,6 +788,9 @@ function wRender() {
   $('wizSpat').hidden = wKrok === 0; $('wizDalej').textContent = wKrok === KROKY.length - 1 ? 'Uložiť nastavenia' : 'Ďalej';
   $('wizZrus').hidden = !wMozeZrusit;
 }
+function wZoberZDom() {
+  document.querySelectorAll('#wizBody [data-w]').forEach(e => wSet(W, e.dataset.w, e.type === 'checkbox' ? e.checked : e.value));
+}
 function wChyba(msg) {
   $('wizChyba').innerHTML = '<div class="err">' + esc(msg) + '</div>';
   $('wizChyba').scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -808,6 +811,7 @@ $('wizBody').addEventListener('change', e => {
 });
 $('wizBody').addEventListener('click', e => {
   const a = e.target.dataset.act; if (!a) return;
+  wZoberZDom();
   const [k, i, j] = a.split(':');
   if (k === 'add-str') W.stravne.push({ od: '2026-01', prispevok: '', zdanena: '', overene: false });
   else if (k === 'del-str') W.stravne.splice(+i, 1);
@@ -819,9 +823,10 @@ $('wizBody').addEventListener('click', e => {
   else if (k === 'del-zr') W.zrazky.splice(+i, 1);
   wRender();
 });
-$('wizSpat').onclick = () => { if (wKrok > 0) { wKrok--; $('wizChyba').innerHTML = ''; wRender(); window.scrollTo({ top: 0 }); } };
+$('wizSpat').onclick = () => { wZoberZDom(); if (wKrok > 0) { wKrok--; $('wizChyba').innerHTML = ''; wRender(); window.scrollTo({ top: 0 }); } };
 $('wizZrus').onclick = () => { wZavri(); init(); };
 $('wizDalej').onclick = async () => {
+  wZoberZDom();
   const ch = wKrokChyba();
   if (ch) { wChyba(ch); return; }
   $('wizChyba').innerHTML = '';
