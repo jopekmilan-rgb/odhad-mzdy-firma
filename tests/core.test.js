@@ -38,6 +38,18 @@ test('deti a daňový bonus', () => {
   assert.equal(CORE.vypocet(vstup(), profil()).danBonus, 0);
   assert.equal(CORE.vypocet(vstup(), profil({ danBonus: { rezim: 'vlastny', suma: 7777 } })).danBonus, 7777);
 });
+test('pomerne_zmeny: denná suma zaokrúhlená na cent, najviac plná suma', () => {
+  const b = (P, A, suma) => {
+    const p = profil(); p.bonusy[0].sumy[0].suma = suma;
+    return CORE.vypocet(vstup({ P, A, hodiny: 11 * (P - A) }), p).bonusy[0].suma;
+  };
+  assert.equal(b(15, 0, 10000), 10000);   // 6,67 × 15 = 100,05 → najviac 100,00
+  assert.equal(b(16, 0, 10000), 10000);   // 6,25 × 16 = 100,00
+  assert.equal(b(16, 1, 10000), 9375);    // 6,25 × 15 = 93,75
+  assert.equal(b(15, 5, 10000), 6670);    // 6,67 × 10 = 66,70 (nie 66,67)
+  assert.equal(b(15, 15, 10000), 0);      // celý mesiac chýba
+  assert.equal(b(15, 20, 10000), 0);      // chýba viac než plán: nie záporná suma
+});
 test('pravidlo pomerne_zmeny: 2 z 10 zmien chýba → 40,00 €', () => {
   const v = CORE.vypocet(vstup({ A: 2, hodiny: 88 }), profil());
   assert.equal(v.bonusy[0].suma, 4000);

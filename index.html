@@ -119,7 +119,7 @@ a{color:var(--acc)}
     <div id="bonusVstupy"></div>
   </div>
 
-  <h2 style="margin-top:16px">LV a PN <span class="tag">ORIENTAČNÉ, neoverené na reálnej páske</span></h2>
+  <h2 style="margin-top:16px">LV a PN <span class="tag">ORIENTAČNÉ, sedí zatiaľ na jednej páske</span></h2>
   <div class="grid">
     <div><label>LV (h)</label><input type="text" inputmode="decimal" id="lvH" data-auto></div>
     <div><label>LV (počet dní)</label><input type="text" inputmode="decimal" id="lvDni" data-auto></div>
@@ -212,7 +212,9 @@ const KONFIGY = {
       'hranice krátenia nezdaniteľnej časti a daňového bonusu (z vyhľadávania, nie z otvoreného zákona)',
       'podmienky nároku na daňový bonus (minimálny príjem)',
       'presná minimálna hodinová mzda (zaokrúhlená na 5,259 €)',
-      'PN: sedí zatiaľ len na jednej páske (11 dní náhrady, zaokrúhlenie nahor); LV: bez reálnej pásky'
+      'PN: sedí zatiaľ len na jednej páske (11 dní náhrady, zaokrúhlenie nahor)',
+      'LV: sedí zatiaľ len na jednej páske (11 h × priemerný zárobok); ako sa LV počíta do limitov „dní“ pri bonusoch, nevieme',
+      'pravidlo krátenia „pomerne podľa zmien“: sedí na 4 mesiacoch, odvodené z čísel, nie z pravidiel firmy'
     ]
   }
 };
@@ -336,7 +338,12 @@ function bonusSuma(b, ym, ctx) {
   switch (b.pravidlo) {
     case 'plny': return suma;
     case 'plny_nula_pn': return ctx.pnDni > 0 ? 0 : suma;
-    case 'pomerne_zmeny': return ctx.P > 0 ? roundDiv(suma * Math.max(0, ctx.P - ctx.A), ctx.P) : suma;
+    case 'pomerne_zmeny': {
+      // Denná suma = suma ÷ plánované zmeny, zaokrúhlená na cent; krát odpracované zmeny; najviac plná suma.
+      // Sedí na štyroch reálnych mesiacoch (15/15, 16/16, 15/16, 10/15), stále NEOVERENÉ.
+      if (!(ctx.P > 0)) return suma;
+      return Math.min(suma, roundDiv(suma, ctx.P) * Math.max(0, ctx.P - ctx.A));
+    }
     case 'prahy_lv_pn': {
       if (b.pnNula && ctx.pnDni > 0) return 0;
       let pct = 100;
@@ -653,7 +660,7 @@ const PRAVIDLA_NAZVY = { plny: 'Plný vždy', plny_nula_pn: 'Plný, pri PN nula'
 const PRAVIDLA_POPIS = {
   plny: 'Suma sa vypláca vždy celá.',
   plny_nula_pn: 'Plná suma. Ak máš v mesiaci aspoň 1 deň PN, bonus je nula.',
-  pomerne_zmeny: 'Suma × (plánované − chýbajúce zmeny) ÷ plánované zmeny. Funguje s Pomôckou (P a neprítomnosti).',
+  pomerne_zmeny: 'Suma ÷ plánované zmeny (zaokrúhlené na cent) × odpracované zmeny, najviac plná suma. Funguje s Pomôckou (P a neprítomnosti).',
   prahy_lv_pn: 'Percento podľa počtu dní LV: pod prvým prahom 100 %, od prahu 1 percento 1, od prahu 2 percento 2. PN môže bonus vynulovať.'
 };
 const KROKY = ['Mzda a zmeny', 'Príplatky', 'Odvody, daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
