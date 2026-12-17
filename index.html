@@ -719,9 +719,18 @@ function wDefault() {
     nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '', zdrP: '50', pvn: true,
     stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0', plan: Array(12).fill(''), kotva: '' };
 }
+// prijme 2026-10-01, 20261001, 1.10.2026, 1/10/2026; vráti RRRR-MM-DD alebo null
+function wKotvaNorm(t) {
+  t = String(t || '').trim(); let r, d, m, y;
+  if ((r = t.match(/^(\d{4})\D?(\d{2})\D?(\d{2})$/))) { y = r[1]; m = r[2]; d = r[3]; }
+  else if ((r = t.match(/^(\d{1,2})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{4})$/))) { d = r[1].padStart(2, '0'); m = r[2].padStart(2, '0'); y = r[3]; }
+  else return null;
+  const k = y + '-' + m + '-' + d;
+  return !isNaN(Date.parse(k + 'T00:00:00Z')) && new Date(k + 'T00:00:00Z').toISOString().slice(0, 10) === k ? k : null;
+}
 function wKotvaNahlad() {
-  const k = (W.kotva || '').trim(); if (!k) return '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || isNaN(Date.parse(k + 'T00:00:00Z')) || new Date(k + 'T00:00:00Z').toISOString().slice(0, 10) !== k) return '<div class="err">Zlý dátum. Zadaj ho v tvare RRRR-MM-DD, napr. 2026-03-02.</div>';
+  const k = wKotvaNorm(W.kotva); if (!(W.kotva || '').trim()) return '';
+  if (!k) return '<div class="err">Zlý dátum. Zadaj napr. 20260302 (pomlčky netreba) alebo 2.3.2026.</div>';
   const cfg = CORE.KONFIGY[2026];
   return '<div class="hint">Z cyklu vychádza (zmeny / z toho nočné):</div><div class="grid">' + MESIACE.map((m, i) => { const r = CORE.rozpisMesiaca(k, '2026-' + String(i + 1).padStart(2, '0'), cfg); return '<div class="row"><span>' + m + '</span><span class="v">' + r.P + ' / ' + r.noc + '</span></div>'; }).join('') + '</div>';
 }
@@ -766,7 +775,7 @@ function wZostavProfil() {
     }),
     zrazky: W.zrazky.map(z => ({ nazov: z.nazov.trim(), suma: E(n(z.suma)) })), pn: { dvzDen4: S4(n(W.pnDvz) || 0) },
     plan: wPlanObjekt(),
-    cyklus: W.kotva.trim() ? { kotva: W.kotva.trim() } : undefined
+    cyklus: wKotvaNorm(W.kotva) ? { kotva: wKotvaNorm(W.kotva) } : undefined
   };
 }
 const wGet = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -808,8 +817,8 @@ function wKrokHtml() {
       + W.zrazky.map((z, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Názov', 'zrazky.' + i + '.nazov', '', 'text') + '</div><div>' + wIn('Suma (€)', 'zrazky.' + i + '.suma') + '</div></div><button class="del" data-act="del-zr:' + i + '">Zmazať zrážku</button></div>').join('')
       + '<div class="btns"><button class="sec" data-act="add-zr">+ Pridať zrážku</button></div>'
       + '<h2 style="margin-top:16px">PN <span class="tag">NEOVERENÉ</span></h2>' + wIn('Denný vymeriavací základ pre PN (€)', 'pnDvz', 'Z pásky „DVZ náhr.“. Ak PN nepoužívaš, nechaj 0. Výpočet PN je orientačný.');
-    case 6: return '<h2>Cyklus zmien (denná, nočná, 2 voľné)</h2><div class="hint">Zadaj dátum jednej svojej DENNEJ zmeny. Appka z neho vyrobí rozpis na každý mesiac: počet zmien, nočné zmeny, sobotné, nedeľné a sviatočné hodiny. Ak máš iný cyklus, nechaj prázdne.</div>'
-      + '<label>Dátum jednej dennej zmeny (RRRR-MM-DD)</label><input type="text" inputmode="numeric" data-w="kotva" data-re="1" placeholder="napr. 2026-03-02" value="' + esc(W.kotva) + '">' + wKotvaNahlad()
+    case 6: return '<h2>Cyklus zmien (denná, nočná, 2 voľné)</h2><div class="hint">Zadaj dátum jednej svojej DENNEJ zmeny (stačia čísla, napr. 20261001). Appka z neho vyrobí rozpis na každý mesiac: počet zmien, nočné zmeny, sobotné, nedeľné a sviatočné hodiny. Ak máš iný cyklus, nechaj prázdne.</div>'
+      + '<label>Dátum jednej dennej zmeny (napr. 20261001)</label><input type="text" inputmode="numeric" data-w="kotva" data-re="1" placeholder="napr. 20260302" value="' + esc(W.kotva) + '">' + wKotvaNahlad()
       + '<h2 style="margin-top:16px">Plán zmien ručne</h2><div class="hint">Koľko zmien máš v pláne v jednotlivých mesiacoch roka 2026 (z rozpisu). Ak ho vyplníš, má prednosť pred cyklom. Mesiac, ktorý nevieš, nechaj prázdny a zadáš ho ručne.</div><div class="grid">'
       + MESIACE.map((m, i) => '<div>' + wIn(m, 'plan.' + i, '', 'numeric') + '</div>').join('') + '</div>';
     default: {
@@ -851,8 +860,7 @@ function wKrokChyba() {
     } return '';
     case 5: for (let i = 0; i < W.zrazky.length; i++) { const z = W.zrazky[i]; if (!z.nazov.trim() || !ok(z.suma)) return 'Zrážka ' + (i + 1) + ': vyplň názov aj sumu.'; }
       return !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
-    case 6: if (W.kotva.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(W.kotva.trim())) return 'Cyklus: dátum zadaj v tvare RRRR-MM-DD (napr. 2026-03-02) alebo nechaj prázdne.';
-      if (W.kotva.trim()) { try { CORE.rozpisMesiaca(W.kotva.trim(), '2026-01', CORE.KONFIGY[2026]); } catch (e) { return 'Cyklus: taký dátum neexistuje.'; } }
+    case 6: if (W.kotva.trim() && !wKotvaNorm(W.kotva)) return 'Cyklus: dátum zadaj napr. 20260302 (pomlčky netreba) alebo 2.3.2026, alebo nechaj prázdne.';
       return W.plan.some(v => v.trim() !== '' && !(parse(v) != null && parse(v) >= 0 && parse(v) <= 31)) ? 'Plán zmien: zadaj číslo od 0 do 31 alebo nechaj prázdne.' : '';
   }
   return '';
