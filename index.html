@@ -93,7 +93,7 @@ a{color:var(--acc)}
         <div><label>LV (zmeny/dni)</label><input type="text" inputmode="decimal" id="aLv"></div>
         <div><label>PN (zmeny/dni)</label><input type="text" inputmode="decimal" id="aPn"></div>
       </div>
-      <div class="hint">Predvyplní polia nižšie. Políčko, ktoré prepíšeš ručne, sa zmodrie a pomôcka ho už neprepíše (↺ vráti automatiku).</div>
+      <div class="hint">P = koľko zmien máš v mesiaci v pláne podľa rozpisu (aj tie, na ktorých si mal dovolenku, LV alebo PN). Chýbajúce zmeny dopíš do dovolenky, LV a PN. Z toho appka vyráta odpracované hodiny aj bonus za dopravu. Predvyplní polia nižšie. Políčko, ktoré prepíšeš ručne, sa zmodrie a pomôcka ho už neprepíše (↺ vráti automatiku).</div>
     </details>
   </div>
 
@@ -666,12 +666,19 @@ const PRAVIDLA_POPIS = {
 const KROKY = ['Mzda a zmeny', 'Príplatky', 'Odvody, daň a deti', 'Stravné', 'Bonusy', 'Zrážky a PN', 'Súhrn'];
 let W = null, wKrok = 0, wMozeZrusit = false;
 
+const BONUSY_PRESET = [
+  { id: 'vedenie', nazov: 'Za vedenie', pravidlo: 'plny', tip: 'Pevná suma. Na páske riadok „za vedenie“.' },
+  { id: 'dochadzkovy', nazov: 'Dochádzkový bonus', pravidlo: 'prahy_lv_pn', pnNula: true, tip: 'Predvyplnené: od 2 dní LV polovica, od 3 dní nula, pri PN nula. Prepíš podľa svojej firmy.' },
+  { id: 'doprava', nazov: 'Príspevok na dopravu', pravidlo: 'pomerne_zmeny', tip: 'Appka ho vyráta sama. Zadáš len plnú sumu. Každý mesiac v Pomôcke zadáš plánované zmeny (P) a chýbajúce zmeny a appka ho pokráti podľa odpracovaných zmien.' },
+  { id: 'vernostny', nazov: 'Vernostný bonus', pravidlo: 'plny', tip: 'Pozor: niekomu sa pri PN vyplatí celý, inému nie. Pozri pásku z mesiaca s PN. Ak sa pri PN kráti na nulu, zvoľ „Plný, pri PN nula“.' }
+];
+const novyBonus = x => ({ id: x.id, nazov: x.nazov, zapnuty: false, pravidlo: x.pravidlo, pnNula: !!x.pnNula, tip: x.tip, sumy: [{ od: '2026-01', suma: '' }], p1d: '2', p1p: '50', p2d: '3', p2p: '0' });
 function wDefault() {
   const k = CORE.KONFIGY[2026], mh = k.minHodinova4 / 10000;
   return { hod: '', zmenaH: '11', nocH: '7',
     sob: txt(mh * k.priplatkyPct.sobota / 100), ned: txt(mh * k.priplatkyPct.nedela / 100), noc: txt(mh * k.priplatkyPct.noc / 100), nadPct: String(k.nadcasPct),
     nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '', zdrP: '50', pvn: true,
-    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: [], zrazky: [], pnDvz: '0' };
+    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0' };
 }
 function wZProfilu(p) {
   return { hod: txt(p.hodinovaSadzba4 / 10000), zmenaH: txt(p.zmenaH), nocH: txt(p.nocnaZmenaH),
@@ -715,6 +722,15 @@ const wSel = (lab, path, opts, hint) => '<label>' + lab + '</label><select data-
 const wChk = (lab, path, re) => '<div class="chk"><input type="checkbox" data-w="' + path + '"' + (re ? ' data-re="1"' : '') + (wGet(W, path) ? ' checked' : '') + '><label style="margin:0;color:var(--tx)">' + lab + '</label></div>';
 const zdrojLink = (i) => { const z = CORE.KONFIGY[2026].zdroje[i]; return '<a href="' + esc(z.url) + '" target="_blank" rel="noopener">' + esc(z.co) + '</a>'; };
 
+function wBonusHtml(b, i) {
+  return '<div class="bonusbox">' + wChk('Zapnutý (mám ho)', 'bonusy.' + i + '.zapnuty', true) + (b.tip ? '<div class="hint">' + esc(b.tip) + '</div>' : '')
+    + wIn('Názov', 'bonusy.' + i + '.nazov', '', 'text')
+    + wSel('Pravidlo krátenia', 'bonusy.' + i + '.pravidlo', PRAVIDLA_NAZVY, PRAVIDLA_POPIS[b.pravidlo])
+    + b.sumy.map((x, j) => '<div class="grid"><div>' + wIn('Suma (€)', 'bonusy.' + i + '.sumy.' + j + '.suma') + '</div><div>' + wIn('Platí od (RRRR-MM)', 'bonusy.' + i + '.sumy.' + j + '.od', '', 'text') + '</div></div>' + (b.sumy.length > 1 ? '<button class="del" data-act="del-sumy:' + i + ':' + j + '">Zmazať riadok</button>' : '')).join('')
+    + '<div class="btns"><button class="sec" data-act="add-sumy:' + i + '">+ Suma sa mení od mesiaca</button></div>'
+    + (b.pravidlo === 'prahy_lv_pn' ? '<div class="grid"><div>' + wIn('Prah 1: od koľkých dní LV', 'bonusy.' + i + '.p1d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p1p', '', 'numeric') + '</div><div>' + wIn('Prah 2: od koľkých dní LV', 'bonusy.' + i + '.p2d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p2p', '', 'numeric') + '</div></div>' + wChk('Pri PN je bonus nula', 'bonusy.' + i + '.pnNula') : '')
+    + '<button class="del" data-act="del-bonus:' + i + '">Zmazať bonus</button></div>';
+}
 function wKrokHtml() {
   switch (wKrok) {
     case 0: return wIn('Hodinová mzda (€/h)', 'hod', 'Z pásky, riadok „Zákl. plat“.') + wIn('Hodín v jednej zmene', 'zmenaH', 'Odpracované hodiny jednej zmeny (u nás 11).') + wIn('Nočných hodín v nočnej zmene', 'nocH', 'Koľko hodín z nočnej zmeny sa počíta ako nočná práca (u nás 7).');
@@ -731,14 +747,9 @@ function wKrokHtml() {
       + W.stravne.map((s, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Platí od mesiaca (RRRR-MM)', 'stravne.' + i + '.od', '', 'text') + '</div><div>' + wIn('Príspevok na zmenu (€)', 'stravne.' + i + '.prispevok') + '</div><div>' + wIn('Zdanená časť na zmenu (€)', 'stravne.' + i + '.zdanena') + '</div></div>'
         + wChk('Overené na reálnej páske', 'stravne.' + i + '.overene') + '<button class="del" data-act="del-str:' + i + '">Zmazať obdobie</button></div>').join('')
       + '<div class="btns"><button class="sec" data-act="add-str">+ Pridať obdobie</button></div>';
-    case 4: return '<div class="hint">Každý bonus má názov, sumu a pravidlo krátenia. Môžeš mať žiadny, jeden alebo viac.</div>'
-      + W.bonusy.map((b, i) => '<div class="bonusbox">' + wChk('Zapnutý', 'bonusy.' + i + '.zapnuty') + wIn('Názov', 'bonusy.' + i + '.nazov', '', 'text')
-        + wSel('Pravidlo krátenia', 'bonusy.' + i + '.pravidlo', PRAVIDLA_NAZVY, PRAVIDLA_POPIS[b.pravidlo])
-        + b.sumy.map((s, j) => '<div class="grid"><div>' + wIn('Suma (€)', 'bonusy.' + i + '.sumy.' + j + '.suma') + '</div><div>' + wIn('Platí od (RRRR-MM)', 'bonusy.' + i + '.sumy.' + j + '.od', '', 'text') + '</div></div>' + (b.sumy.length > 1 ? '<button class="del" data-act="del-sumy:' + i + ':' + j + '">Zmazať riadok</button>' : '')).join('')
-        + '<div class="btns"><button class="sec" data-act="add-sumy:' + i + '">+ Suma sa mení od mesiaca</button></div>'
-        + (b.pravidlo === 'prahy_lv_pn' ? '<div class="grid"><div>' + wIn('Prah 1: od koľkých dní LV', 'bonusy.' + i + '.p1d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p1p', '', 'numeric') + '</div><div>' + wIn('Prah 2: od koľkých dní LV', 'bonusy.' + i + '.p2d', '', 'numeric') + '</div><div>' + wIn('Potom vyplatiť (%)', 'bonusy.' + i + '.p2p', '', 'numeric') + '</div></div>' + wChk('Pri PN je bonus nula', 'bonusy.' + i + '.pnNula') : '')
-        + '<button class="del" data-act="del-bonus:' + i + '">Zmazať bonus</button></div>').join('')
-      + '<div class="btns"><button class="sec" data-act="add-bonus">+ Pridať bonus</button></div>';
+    case 4: return '<div class="hint">Zaškrtni bonusy, ktoré máš na páske, a dopíš sumu. Ostatné nechaj nezaškrtnuté. Ďalší bonus pridáš dole.</div>'
+      + W.bonusy.map((b, i) => b.zapnuty ? wBonusHtml(b, i) : '<div class="bonusbox">' + wChk(esc(b.nazov || 'Bonus ' + (i + 1)) + ' (mám ho)', 'bonusy.' + i + '.zapnuty', true) + '</div>').join('')
+      + '<div class="btns"><button class="sec" data-act="add-bonus">+ Pridať ďalší bonus</button></div>';
     case 5: return '<div class="hint">Zrážky z čistej mzdy (napr. Multisport, odborová zrážka).</div>'
       + W.zrazky.map((z, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Názov', 'zrazky.' + i + '.nazov', '', 'text') + '</div><div>' + wIn('Suma (€)', 'zrazky.' + i + '.suma') + '</div></div><button class="del" data-act="del-zr:' + i + '">Zmazať zrážku</button></div>').join('')
       + '<div class="btns"><button class="sec" data-act="add-zr">+ Pridať zrážku</button></div>'
@@ -752,7 +763,7 @@ function wKrokHtml() {
         + '<div class="row"><span>Nezdaniteľná časť</span><span class="v">' + ({ plna: 'plná', vypnuta: 'neuplatnená', vlastna: esc(W.nczdSuma) + ' €' })[W.nczd] + '</span></div>'
         + '<div class="row"><span>Zdravotné / nezamestnanosť</span><span class="v">' + (Number(W.zdrP) / 10) + ' % / ' + (W.pvn ? '1 %' : 'neplatím') + '</span></div>'
         + '<div class="row"><span>Deti do 15 / 15–18</span><span class="v">' + p.deti.do15 + ' / ' + p.deti.od15 + '</span></div>'
-        + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
+        + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.filter(b => b.zapnuty).map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
         + '<div class="row"><span>Zrážky</span><span class="v">' + (p.zrazky.map(z => esc(z.nazov)).join(', ') || 'žiadne') + '</span></div>'
         + '<div class="note">Odhad bude <b>NEOVERENÉ</b>, kým nezadáš skutočnú čistú mzdu z pásky a nezhoduje sa na cent. Po zmene nastavení sa overenie zruší.</div>';
     }
@@ -773,6 +784,7 @@ function wKrokChyba() {
     } return '';
     case 4: for (let i = 0; i < W.bonusy.length; i++) {
       const b = W.bonusy[i], k = 'Bonus ' + (i + 1) + ': ';
+      if (!b.zapnuty) continue;
       if (!b.nazov.trim()) return k + 'vyplň názov.';
       for (const s of b.sumy) { if (!mes(s.od)) return k + 'mesiac zadaj ako RRRR-MM (napr. 2026-01).'; if (!ok(s.suma)) return k + 'zadaj sumu v eurách.'; }
       if (b.pravidlo === 'prahy_lv_pn' && ![b.p1d, b.p1p, b.p2d, b.p2p].every(x => ok(x))) return k + 'vyplň všetky štyri polia prahov.';
