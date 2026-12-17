@@ -70,8 +70,8 @@ a{color:var(--acc)}
 <section id="secWiz" hidden>
   <h2>Nastavenie profilu</h2>
   <div class="hint" id="wizKrok"></div>
-  <div id="wizChyba"></div>
   <div id="wizBody"></div>
+  <div id="wizChyba"></div>
   <div class="btns"><button class="sec" id="wizSpat">Späť</button><button id="wizDalej">Ďalej</button><button class="sec" id="wizZrus" hidden>Zrušiť</button></div>
 </section>
 
@@ -765,9 +765,20 @@ function wKrokChyba() {
     case 0: return !ok(W.hod, 0.0001) ? 'Zadaj hodinovú mzdu (číslo väčšie ako 0).' : !ok(W.zmenaH, 0.1) ? 'Zadaj hodiny jednej zmeny.' : !ok(W.nocH) ? 'Zadaj nočné hodiny (aj 0).' : '';
     case 1: return ![W.sob, W.ned, W.noc, W.nadPct].every(x => ok(x)) ? 'Vyplň všetky príplatky číslom (aj 0).' : '';
     case 2: return W.nczd === 'vlastna' && !ok(W.nczdSuma) ? 'Zadaj vlastnú nezdaniteľnú časť.' : (!/^\d+$/.test(W.do15) || !/^\d+$/.test(W.od15)) ? 'Počet detí zadaj celým číslom (aj 0).' : W.dbRezim === 'vlastny' && !ok(W.dbSuma) ? 'Zadaj vlastný daňový bonus.' : '';
-    case 3: return W.stravne.some(s => !mes(s.od) || !ok(s.prispevok) || !ok(s.zdanena)) ? 'Stravné: mesiac zadaj ako RRRR-MM (napr. 2026-01) a obe sumy číslom.' : '';
-    case 4: return W.bonusy.some(b => !b.nazov.trim() || b.sumy.some(s => !mes(s.od) || !ok(s.suma)) || (b.pravidlo === 'prahy_lv_pn' && ![b.p1d, b.p1p, b.p2d, b.p2p].every(x => ok(x)))) ? 'Bonus: vyplň názov, sumy a mesiace (RRRR-MM), prípadne prahy.' : '';
-    case 5: return W.zrazky.some(z => !z.nazov.trim() || !ok(z.suma)) ? 'Zrážka: vyplň názov a sumu.' : !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
+    case 3: for (let i = 0; i < W.stravne.length; i++) {
+      const s = W.stravne[i], k = 'Stravné, obdobie ' + (i + 1) + ': ';
+      if (!mes(s.od)) return k + 'mesiac zadaj ako RRRR-MM (napr. 2026-01).';
+      if (!ok(s.prispevok)) return k + 'zadaj príspevok na jednu zmenu v eurách.';
+      if (!ok(s.zdanena)) return k + 'zadaj zdanenú časť na jednu zmenu. Zistíš ju z pásky: „z toho zdanené“ × príspevok na zmenu ÷ „Fin. prísp. na stravov“. Príklad: zdanené 20 €, fin. príspevok 100 €, príspevok 7 € → 20 × 7 ÷ 100 = 1,40 €.';
+    } return '';
+    case 4: for (let i = 0; i < W.bonusy.length; i++) {
+      const b = W.bonusy[i], k = 'Bonus ' + (i + 1) + ': ';
+      if (!b.nazov.trim()) return k + 'vyplň názov.';
+      for (const s of b.sumy) { if (!mes(s.od)) return k + 'mesiac zadaj ako RRRR-MM (napr. 2026-01).'; if (!ok(s.suma)) return k + 'zadaj sumu v eurách.'; }
+      if (b.pravidlo === 'prahy_lv_pn' && ![b.p1d, b.p1p, b.p2d, b.p2p].every(x => ok(x))) return k + 'vyplň všetky štyri polia prahov.';
+    } return '';
+    case 5: for (let i = 0; i < W.zrazky.length; i++) { const z = W.zrazky[i]; if (!z.nazov.trim() || !ok(z.suma)) return 'Zrážka ' + (i + 1) + ': vyplň názov aj sumu.'; }
+      return !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
   }
   return '';
 }
@@ -776,6 +787,10 @@ function wRender() {
   $('wizBody').innerHTML = wKrokHtml();
   $('wizSpat').hidden = wKrok === 0; $('wizDalej').textContent = wKrok === KROKY.length - 1 ? 'Uložiť nastavenia' : 'Ďalej';
   $('wizZrus').hidden = !wMozeZrusit;
+}
+function wChyba(msg) {
+  $('wizChyba').innerHTML = '<div class="err">' + esc(msg) + '</div>';
+  $('wizChyba').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function wOtvor(zProfilu) {
   W = zProfilu ? wZProfilu(zProfilu) : wDefault(); wKrok = 0; wMozeZrusit = !!zProfilu;
@@ -808,16 +823,16 @@ $('wizSpat').onclick = () => { if (wKrok > 0) { wKrok--; $('wizChyba').innerHTML
 $('wizZrus').onclick = () => { wZavri(); init(); };
 $('wizDalej').onclick = async () => {
   const ch = wKrokChyba();
-  if (ch) { $('wizChyba').innerHTML = '<div class="err">' + esc(ch) + '</div>'; return; }
+  if (ch) { wChyba(ch); return; }
   $('wizChyba').innerHTML = '';
   if (wKrok < KROKY.length - 1) { wKrok++; wRender(); window.scrollTo({ top: 0 }); return; }
   try {
     const p = wZostavProfil(); CORE.overOsobne(p);
     if (OSOBNE && CORE.hashProfil(p) !== CORE.hashProfil(OSOBNE) && Object.keys(db.mesiace).length && !(await potvrd('Zmena nastavení zruší overenie „zhoda s pásku“ pre doterajšie mesiace, kým znova nezadáš pásku. Uložiť?'))) return;
     db.nast.osobne = p; OSOBNE = p; uloz(); wZavri(); bonusVstup = {}; init();
-  } catch (e) { $('wizChyba').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+  } catch (e) { wChyba(e.message); }
 };
-$('btnWiz').onclick = () => wOtvor(OSOBNE);
+$('btnWiz').onclick = () => { if (!$('secWiz').hidden) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } wOtvor(OSOBNE); };
 
 // ---------------- udalosti ----------------
 document.addEventListener('input', e => {
@@ -890,7 +905,7 @@ $('fileImp').onchange = e => {
   rd.readAsText(f); e.target.value = '';
 };
 $('btnImpTxt').onclick = () => { importuj($('impTxt').value); $('impTxt').value = ''; };
-function osobStav() { $('osobStav').innerHTML = OSOBNE ? '<span class="pos">Osobné nastavenia: uložené.</span> Sú len v tomto zariadení.' : '<span class="neg">Osobné nastavenia chýbajú.</span> Bez nich appka nič nespočíta.'; }
+function osobStav() { $('osobStav').innerHTML = OSOBNE ? '<span class="pos">Osobné nastavenia: uložené.</span> Sú len v tomto zariadení.' : '<span class="neg">Osobné nastavenia chýbajú.</span> Dokonči sprievodcu úplne hore: na poslednom kroku stlač „Uložiť nastavenia“.'; }
 function zdrojeRender() {
   const k = CORE.KONFIGY[2026];
   $('zdroje').innerHTML = '<div class="hint">Sadzby ' + k.rok + ' podľa týchto zdrojov:</div>' + k.zdroje.map(z => '<div class="hint"><a href="' + esc(z.url) + '" target="_blank" rel="noopener">' + esc(z.co) + '</a></div>').join('')
