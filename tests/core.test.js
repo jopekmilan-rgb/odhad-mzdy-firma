@@ -168,3 +168,15 @@ test('plán zmien na rok: platné hodnoty sa použijú, nezmysly sa odmietnu', (
   assert.throws(() => CORE.vypocet(vstup(), profil({ plan: { '2026-05': 40 } })), /plan/);
   assert.throws(() => CORE.vypocet(vstup(), profil({ plan: { hocico: 10 } })), /plan/);
 });
+
+test('rozpisMesiaca: cyklus denná/nočná/2 voľné (ručne vypočítané, kotva pondelok 2026-03-02)', () => {
+  const cfg = CORE.KONFIGY[2026], k = '2026-03-02';
+  assert.deepEqual(CORE.rozpisMesiaca(k, '2026-03', cfg), { P: 16, noc: 8, sobota: 2, nedela: 2, sviatok: 0 });
+  assert.deepEqual(CORE.rozpisMesiaca(k, '2026-02', cfg), { P: 14, noc: 7, sobota: 2, nedela: 2, sviatok: 0 });
+  assert.deepEqual(CORE.rozpisMesiaca(k, '2026-04', cfg), { P: 14, noc: 7, sobota: 2, nedela: 2, sviatok: 1 });
+});
+test('overOsobne: cyklus musí mať reálny dátum', () => {
+  assert.ok(CORE.overOsobne(profil({ cyklus: { kotva: '2026-03-02' } })));
+  for (const zle of ['2026-02-30', '2026-3-2', 'abc', '']) assert.throws(() => CORE.overOsobne(profil({ cyklus: { kotva: zle } })), /cyklus/);
+  assert.throws(() => CORE.rozpisMesiaca('2026-13-01', '2026-03', CORE.KONFIGY[2026]));
+});

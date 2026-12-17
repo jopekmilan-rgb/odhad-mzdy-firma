@@ -88,7 +88,7 @@ a{color:var(--acc)}
         <div><label>P – plánované zmeny <button class="mini" data-reset="P">↺</button></label><input type="text" inputmode="decimal" id="P" data-auto><div class="hint" id="hP"></div></div>
         <div><label>V – preplatená dovolenka (dni)</label><input type="text" inputmode="decimal" id="V"></div>
         <div><label>E – extra nadčasové zmeny</label><input type="text" inputmode="decimal" id="E"></div>
-        <div><label>Nočné zmeny (počet)</label><input type="text" inputmode="decimal" id="nocZ"></div>
+        <div><label>Nočné zmeny (počet)</label><input type="text" inputmode="decimal" id="nocZ" data-auto></div>
         <div><label>Skutočná dovolenka (zmeny)</label><input type="text" inputmode="decimal" id="aDov"></div>
         <div><label>LV (zmeny/dni)</label><input type="text" inputmode="decimal" id="aLv"></div>
         <div><label>PN (zmeny/dni)</label><input type="text" inputmode="decimal" id="aPn"></div>
@@ -101,9 +101,10 @@ a{color:var(--acc)}
   <div class="grid">
     <div><label>Odpracované h (s nadčasom)</label><input type="text" inputmode="decimal" id="hodiny" data-auto></div>
     <div><label>z toho nadčas (h)</label><input type="text" inputmode="decimal" id="nadcas" data-auto></div>
-    <div><label>Sobota (h)</label><input type="text" inputmode="decimal" id="sobota"></div>
-    <div><label>Nedeľa (h)</label><input type="text" inputmode="decimal" id="nedela"></div>
-    <div><label>Sviatok (h)</label><input type="text" inputmode="decimal" id="sviatok"></div>
+    <div><label>Sobota (h)</label><input type="text" inputmode="decimal" id="sobota" data-auto></div>
+    <div><label>Nedeľa (h)</label><input type="text" inputmode="decimal" id="nedela" data-auto></div>
+    <div><label>Sviatok (h)</label><input type="text" inputmode="decimal" id="sviatok" data-auto></div>
+    <div class="hint" id="hVik" style="grid-column:1/-1"></div>
     <div><label>Noc (h)</label><input type="text" inputmode="decimal" id="noc" data-auto></div>
     <div><label>Dovolenka (h)</label><input type="text" inputmode="decimal" id="dovolenkaH" data-auto></div>
     <div><label>Odmeny, jednorazové (€)</label><input type="text" inputmode="decimal" id="odmeny"></div>
@@ -207,8 +208,12 @@ const KONFIGY = {
       { co: 'Minimálna mzda a hodinová mzda 2026', url: 'https://www.podnikajte.sk/pracovne-pravo-bozp/priplatky-za-pracu-cez-vikend-vo-sviatok-nocnu-pracu-2026' },
       { co: 'Maximálny vymeriavací základ 2026', url: 'https://www.podnikajte.sk/socialne-a-zdravotne-odvody/odvody-zamestnanca-zamestnavatela-od-2026' }
     ],
+    // Dni pracovného pokoja 2026 (zo spravodajských článkov, NIE z otvoreného zákona 241/1993; zdroje sa v detailoch líšia)
+    sviatky: ['2026-01-01', '2026-01-06', '2026-04-03', '2026-04-06', '2026-05-01', '2026-07-05', '2026-08-29', '2026-11-01', '2026-12-24', '2026-12-25', '2026-12-26'],
     // Čo zatiaľ NIE JE potvrdené na primárnom (oficiálnom) zdroji. Zobrazuje sa používateľovi.
     neoverene: [
+      'rozpis z cyklu zmien: sedí zatiaľ na jednom mesiaci jednej osoby (zmena sa počíta podľa dňa, kedy začína)',
+      'zoznam sviatkov 2026 je z článkov, nie z otvoreného zákona; nevieme, či sa sviatok na sobotu/nedeľu počíta aj ako víkend',
       'hranice krátenia nezdaniteľnej časti a daňového bonusu (z vyhľadávania, nie z otvoreného zákona)',
       'podmienky nároku na daňový bonus (minimálny príjem)',
       'presná minimálna hodinová mzda (zaokrúhlená na 5,259 €)',
@@ -221,6 +226,7 @@ const KONFIGY = {
 
 const PRAVIDLA = ['plny', 'plny_nula_pn', 'pomerne_zmeny', 'prahy_lv_pn'];
 const cislo = x => typeof x === 'number' && isFinite(x);
+const jeDatum = s => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const jeMesiac = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 
 function bonusOk(b) {
@@ -253,11 +259,29 @@ function overOsobne(o) {
   c(o && Array.isArray(o.zrazky) && o.zrazky.every(x => x && typeof x.nazov === 'string' && cislo(x.suma) && x.suma >= 0), 'zrazky');
   c(o && o.pn && cislo(o.pn.dvzDen4) && o.pn.dvzDen4 >= 0, 'pn');
   c(!o || o.plan == null || (typeof o.plan === 'object' && Object.keys(o.plan).every(k => jeMesiac(k) && cislo(o.plan[k]) && o.plan[k] >= 0 && o.plan[k] <= 31)), 'plan');
+  c(!o || o.cyklus == null || (typeof o.cyklus === 'object' && jeDatum(o.cyklus.kotva)), 'cyklus');
   c(!o || o.odvodyPromile == null || (typeof o.odvodyPromile === 'object' && Object.keys(o.odvodyPromile).every(k => k in KONFIGY[2026].odvodyPromile && cislo(o.odvodyPromile[k]) && o.odvodyPromile[k] >= 0 && o.odvodyPromile[k] <= 1000)), 'odvodyPromile');
   if (ch.length) throw new Error('Chýbajú alebo sú chybné polia: ' + ch.join(', '));
   return true;
 }
 
+// Rozpis mesiaca z cyklu 4 dní: denná, nočná, voľno, voľno. kotva = dátum jednej DENNEJ zmeny.
+// Zmena sa počíta podľa dňa, kedy ZAČÍNA (nočná z piatka na sobotu patrí piatku). Vráti počty zmien, nie hodiny.
+function rozpisMesiaca(kotva, ym, cfg) {
+  if (!jeDatum(kotva) || !jeMesiac(ym)) throw new Error('rozpisMesiaca: zlý dátum');
+  const k = Date.parse(kotva + 'T00:00:00Z'), r = { P: 0, noc: 0, sobota: 0, nedela: 0, sviatok: 0 };
+  const rok = +ym.slice(0, 4), mes = +ym.slice(5, 7);
+  const dni = new Date(Date.UTC(rok, mes, 0)).getUTCDate();
+  const sv = (cfg && cfg.sviatky) || [];
+  for (let d = 1; d <= dni; d++) {
+    const t = Date.UTC(rok, mes - 1, d), idx = ((Math.round((t - k) / 86400000) % 4) + 4) % 4;
+    if (idx > 1) continue;
+    r.P++; if (idx === 1) r.noc++;
+    const den = new Date(t).getUTCDay(), ds = ym + '-' + String(d).padStart(2, '0');
+    if (sv.includes(ds)) r.sviatok++; else if (den === 6) r.sobota++; else if (den === 0) r.nedela++;
+  }
+  return r;
+}
 // plánované zmeny pre mesiac z ročného plánu (alebo null, ak mesiac v pláne nie je)
 function planPre(osobne, ym) { const p = osobne && osobne.plan; return p && cislo(p[ym]) ? p[ym] : null; }
 
@@ -459,7 +483,7 @@ function porovnajRiadky(v, paska) {
   return out;
 }
 
-const CORE = { KONFIGY, PRAVIDLA, overOsobne, konfigPre, planPre, obdobie, vypocet, priemer, zmenyStravne, bonusSuma,
+const CORE = { KONFIGY, PRAVIDLA, overOsobne, konfigPre, planPre, rozpisMesiaca, obdobie, vypocet, priemer, zmenyStravne, bonusSuma,
                pomocka, pnNahrada, mesiacPosun, predoslyKvartal, roundDiv, eurNaCenty, eurNaSadzbu4,
                jeZhoda, overenieFirmy, hashProfil, porovnajRiadky };
 /*CORE-END*/
@@ -471,7 +495,7 @@ const LS = 'odhadMzdyFirma.v1';          // iný kľúč než osobná appka, aby
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const POLIA = ['P','V','E','nocZ','aDov','aLv','aPn','hodiny','nadcas','sobota','nedela','sviatok','noc','dovolenkaH','odmeny','avg','zmeny','lvH','lvDni','pnDni','skut','pHruba','pOdvody','pDan','pNaUcet'];
-const AUTO = ['P', 'hodiny','nadcas','noc','dovolenkaH','avg','zmeny','lvH','lvDni','pnDni'];
+const AUTO = ['P', 'nocZ', 'sobota', 'nedela', 'sviatok', 'hodiny','nadcas','noc','dovolenkaH','avg','zmeny','lvH','lvDni','pnDni'];
 const POROVNAVACIE = ['skut','pHruba','pOdvody','pDan','pNaUcet'];
 
 let db = nacitaj();
@@ -508,9 +532,16 @@ function obnov() {
 
   const pomOn = db.nast.pomocka;
   $('pomWrap').style.display = pomOn ? '' : 'none';
+  const rozp = OSOBNE.cyklus && /^\d{4}-\d{2}$/.test(ym) ? CORE.rozpisMesiaca(OSOBNE.cyklus.kotva, ym, cfg) : null;
   const plan = CORE.planPre(OSOBNE, ym);
-  if (pomOn && plan != null) nastav('P', plan);
-  $('hP').textContent = plan != null ? (manual('P') ? 'ručne (podľa plánu by bolo ' + txt(plan) + ')' : 'z plánu na rok') : (OSOBNE.plan ? 'pre tento mesiac nemáš plán, zadaj ručne' : '');
+  const pPlan = plan != null ? plan : (rozp ? rozp.P : null);
+  if (pomOn && pPlan != null) nastav('P', pPlan);
+  $('hP').textContent = pPlan != null ? (manual('P') ? 'ručne (podľa ' + (plan != null ? 'plánu' : 'cyklu') + ' by bolo ' + txt(pPlan) + ')' : (plan != null ? 'z plánu na rok' : 'z cyklu zmien')) : (OSOBNE.plan ? 'pre tento mesiac nemáš plán, zadaj ručne' : '');
+  if (rozp) {
+    const z = cfg.osobne.zmenaH;
+    nastav('nocZ', rozp.noc); nastav('sobota', rozp.sobota * z); nastav('nedela', rozp.nedela * z); nastav('sviatok', rozp.sviatok * z);
+    $('hVik').textContent = 'z cyklu zmien (sobota, nedeľa, sviatok podľa dňa začiatku zmeny). Dovolenka, LV, PN a výmeny zmien appka nepozná, uprav hodiny ručne.';
+  } else { $('hVik').textContent = ''; }
   if (pomOn && maHodnotu('P')) {
     const p = CORE.pomocka({ P: num('P'), V: num('V'), E: num('E'), nocZ: num('nocZ'), aDov: num('aDov'), aLv: num('aLv'), aPn: num('aPn') }, cfg);
     nastav('hodiny', p.hodiny); nastav('nadcas', p.nadcas); nastav('dovolenkaH', p.dovolenkaH);
@@ -686,7 +717,13 @@ function wDefault() {
   return { hod: '', zmenaH: '11', nocH: '7',
     sob: txt(mh * k.priplatkyPct.sobota / 100), ned: txt(mh * k.priplatkyPct.nedela / 100), noc: txt(mh * k.priplatkyPct.noc / 100), nadPct: String(k.nadcasPct),
     nczd: 'plna', nczdSuma: '', do15: '0', od15: '0', dbRezim: 'auto', dbSuma: '', zdrP: '50', pvn: true,
-    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0', plan: Array(12).fill('') };
+    stravne: [{ od: '2026-01', prispevok: '', zdanena: '', overene: false }], bonusy: BONUSY_PRESET.map(novyBonus), zrazky: [], pnDvz: '0', plan: Array(12).fill(''), kotva: '' };
+}
+function wKotvaNahlad() {
+  const k = (W.kotva || '').trim(); if (!k) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || isNaN(Date.parse(k + 'T00:00:00Z')) || new Date(k + 'T00:00:00Z').toISOString().slice(0, 10) !== k) return '<div class="err">Zlý dátum. Zadaj ho v tvare RRRR-MM-DD, napr. 2026-03-02.</div>';
+  const cfg = CORE.KONFIGY[2026];
+  return '<div class="hint">Z cyklu vychádza (zmeny / z toho nočné):</div><div class="grid">' + MESIACE.map((m, i) => { const r = CORE.rozpisMesiaca(k, '2026-' + String(i + 1).padStart(2, '0'), cfg); return '<div class="row"><span>' + m + '</span><span class="v">' + r.P + ' / ' + r.noc + '</span></div>'; }).join('') + '</div>';
 }
 function wZProfilu(p) {
   return { hod: txt(p.hodinovaSadzba4 / 10000), zmenaH: txt(p.zmenaH), nocH: txt(p.nocnaZmenaH),
@@ -702,6 +739,7 @@ function wZProfilu(p) {
         p1d: pr[0] ? String(pr[0].odDni) : '2', p1p: pr[0] ? String(pr[0].pct) : '50', p2d: pr[1] ? String(pr[1].odDni) : '3', p2p: pr[1] ? String(pr[1].pct) : '0' };
     }),
     zrazky: p.zrazky.map(z => ({ nazov: z.nazov, suma: txt(z.suma / 100) })), pnDvz: txt(p.pn.dvzDen4 / 10000),
+    kotva: p.cyklus ? p.cyklus.kotva : '',
     plan: Array.from({ length: 12 }, (_, i) => { const v = p.plan && p.plan['2026-' + String(i + 1).padStart(2, '0')]; return v != null ? txt(v) : ''; }) };
 }
 function wPlanObjekt() {
@@ -727,7 +765,8 @@ function wZostavProfil() {
       return o;
     }),
     zrazky: W.zrazky.map(z => ({ nazov: z.nazov.trim(), suma: E(n(z.suma)) })), pn: { dvzDen4: S4(n(W.pnDvz) || 0) },
-    plan: wPlanObjekt()
+    plan: wPlanObjekt(),
+    cyklus: W.kotva.trim() ? { kotva: W.kotva.trim() } : undefined
   };
 }
 const wGet = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -769,7 +808,9 @@ function wKrokHtml() {
       + W.zrazky.map((z, i) => '<div class="bonusbox"><div class="grid"><div>' + wIn('Názov', 'zrazky.' + i + '.nazov', '', 'text') + '</div><div>' + wIn('Suma (€)', 'zrazky.' + i + '.suma') + '</div></div><button class="del" data-act="del-zr:' + i + '">Zmazať zrážku</button></div>').join('')
       + '<div class="btns"><button class="sec" data-act="add-zr">+ Pridať zrážku</button></div>'
       + '<h2 style="margin-top:16px">PN <span class="tag">NEOVERENÉ</span></h2>' + wIn('Denný vymeriavací základ pre PN (€)', 'pnDvz', 'Z pásky „DVZ náhr.“. Ak PN nepoužívaš, nechaj 0. Výpočet PN je orientačný.');
-    case 6: return '<div class="hint">Koľko zmien máš v pláne v jednotlivých mesiacoch roka 2026 (z rozpisu). Vypíšeš ich raz a appka ich dosadí do pomôcky sama. Mesiac, ktorý nevieš, nechaj prázdny a zadáš ho ručne.</div><div class="grid">'
+    case 6: return '<h2>Cyklus zmien (denná, nočná, 2 voľné)</h2><div class="hint">Zadaj dátum jednej svojej DENNEJ zmeny. Appka z neho vyrobí rozpis na každý mesiac: počet zmien, nočné zmeny, sobotné, nedeľné a sviatočné hodiny. Ak máš iný cyklus, nechaj prázdne.</div>'
+      + '<label>Dátum jednej dennej zmeny (RRRR-MM-DD)</label><input type="text" inputmode="numeric" data-w="kotva" data-re="1" placeholder="napr. 2026-03-02" value="' + esc(W.kotva) + '">' + wKotvaNahlad()
+      + '<h2 style="margin-top:16px">Plán zmien ručne</h2><div class="hint">Koľko zmien máš v pláne v jednotlivých mesiacoch roka 2026 (z rozpisu). Ak ho vyplníš, má prednosť pred cyklom. Mesiac, ktorý nevieš, nechaj prázdny a zadáš ho ručne.</div><div class="grid">'
       + MESIACE.map((m, i) => '<div>' + wIn(m, 'plan.' + i, '', 'numeric') + '</div>').join('') + '</div>';
     default: {
       let p, err = '';
@@ -781,6 +822,7 @@ function wKrokHtml() {
         + '<div class="row"><span>Zdravotné / nezamestnanosť</span><span class="v">' + (Number(W.zdrP) / 10) + ' % / ' + (W.pvn ? '1 %' : 'neplatím') + '</span></div>'
         + '<div class="row"><span>Deti do 15 / 15–18</span><span class="v">' + p.deti.do15 + ' / ' + p.deti.od15 + '</span></div>'
         + '<div class="row"><span>Bonusy</span><span class="v">' + (p.bonusy.filter(b => b.zapnuty).map(b => esc(b.nazov)).join(', ') || 'žiadne') + '</span></div>'
+        + '<div class="row"><span>Cyklus zmien</span><span class="v">' + (p.cyklus ? 'zapnutý' : 'nie') + '</span></div>'
         + '<div class="row"><span>Plán zmien na rok</span><span class="v">' + (p.plan ? Object.keys(p.plan).length : 0) + ' z 12 mesiacov</span></div>'
         + '<div class="row"><span>Zrážky</span><span class="v">' + (p.zrazky.map(z => esc(z.nazov)).join(', ') || 'žiadne') + '</span></div>'
         + '<div class="note">Odhad bude <b>NEOVERENÉ</b>, kým nezadáš skutočnú čistú mzdu z pásky a nezhoduje sa na cent. Po zmene nastavení sa overenie zruší.</div>';
@@ -809,7 +851,9 @@ function wKrokChyba() {
     } return '';
     case 5: for (let i = 0; i < W.zrazky.length; i++) { const z = W.zrazky[i]; if (!z.nazov.trim() || !ok(z.suma)) return 'Zrážka ' + (i + 1) + ': vyplň názov aj sumu.'; }
       return !ok(W.pnDvz) ? 'PN: zadaj číslo (aj 0).' : '';
-    case 6: return W.plan.some(v => v.trim() !== '' && !(parse(v) != null && parse(v) >= 0 && parse(v) <= 31)) ? 'Plán zmien: zadaj číslo od 0 do 31 alebo nechaj prázdne.' : '';
+    case 6: if (W.kotva.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(W.kotva.trim())) return 'Cyklus: dátum zadaj v tvare RRRR-MM-DD (napr. 2026-03-02) alebo nechaj prázdne.';
+      if (W.kotva.trim()) { try { CORE.rozpisMesiaca(W.kotva.trim(), '2026-01', CORE.KONFIGY[2026]); } catch (e) { return 'Cyklus: taký dátum neexistuje.'; } }
+      return W.plan.some(v => v.trim() !== '' && !(parse(v) != null && parse(v) >= 0 && parse(v) <= 31)) ? 'Plán zmien: zadaj číslo od 0 do 31 alebo nechaj prázdne.' : '';
   }
   return '';
 }
@@ -874,7 +918,7 @@ $('btnWiz').onclick = () => { if (!$('secWiz').hidden) { window.scrollTo({ top: 
 document.addEventListener('input', e => {
   const t = e.target, id = t.id;
   if (t.dataset && t.dataset.bon) { bonusVstup[t.dataset.bon] = t.value; t.classList.toggle('manual', t.value.trim() !== ''); obnov(); return; }
-  if (id === 'mesiac') { AUTO.forEach(a => $(a).classList.remove('manual')); if (OSOBNE && OSOBNE.plan) $('P').value = ''; bonusVstup = {}; bonusRender(); obnov(); return; }
+  if (id === 'mesiac') { AUTO.forEach(a => $(a).classList.remove('manual')); if (OSOBNE && (OSOBNE.plan || OSOBNE.cyklus)) { $('P').value = ''; if (OSOBNE.cyklus) ['nocZ','sobota','nedela','sviatok'].forEach(a => { $(a).value = ''; }); } bonusVstup = {}; bonusRender(); obnov(); return; }
   if (!POLIA.includes(id)) return;
   if (AUTO.includes(id)) $(id).classList.add('manual');
   if (POROVNAVACIE.includes(id)) rozdiel(); else obnov();
